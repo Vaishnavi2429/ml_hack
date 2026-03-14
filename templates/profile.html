@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Profile - Placement Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+</head>
+<body>
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1>Your Profile</h1>
+        <p>Manage your account and see your summary.</p>
+    </div>
+    <div class="top-bar-right">
+        <a href="{{ url_for('dashboard') }}" class="secondary-btn">Dashboard</a>
+        <div class="streak-indicator" title="Submission streak">
+            <span class="streak-icon">🔥</span>
+            <span class="streak-count">{{ scores.streak | default(0) }}</span>
+        </div>
+        <div class="profile-dropdown">
+            <button type="button" class="profile-button" id="profile-toggle">👤</button>
+            <div class="profile-menu" id="profile-menu">
+                <a href="{{ url_for('profile') }}">Profile</a>
+                <a href="{{ url_for('progress') }}">Progress</a>
+                <a href="{{ url_for('logout') }}">Logout</a>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+    <section class="card">
+        <h2>Basic Information</h2>
+        <div class="profile-header">
+            <div class="profile-avatar">
+                {% if user.avatar_url %}
+                    <img src="{{ user.avatar_url }}" alt="Avatar">
+                {% else %}
+                    <div class="avatar-fallback">{{ (user.full_name or user.username or '?')[:1] | upper }}</div>
+                {% endif %}
+            </div>
+            <div class="profile-basic">
+                <p><strong>Full Name:</strong> {{ user.full_name or "Not set" }}</p>
+                <p><strong>Username:</strong> {{ user.username }}</p>
+                <p><strong>Email:</strong> {{ user.email }}</p>
+                <p><strong>Role:</strong> {{ user.role or "Student" }}</p>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Account Info</h2>
+        <p><strong>Member Since:</strong>
+            {% if user.created_at %}{{ user.created_at.strftime('%Y-%m-%d') }}{% else %}N/A{% endif %}
+        </p>
+        <p><strong>User ID:</strong> {{ user._id }}</p>
+    </section>
+
+    <section class="card">
+        <h2>Activity Summary</h2>
+        <p><strong>Total Problems Solved:</strong> {{ solved_problems }}</p>
+        <p><strong>Total Challenges Attempted:</strong> {{ total_challenges }}</p>
+        <p><strong>Badges / Achievements:</strong> Coming soon 🚧</p>
+    </section>
+
+    <section class="card">
+        <h2>Settings & Preferences</h2>
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+        <form method="post" class="profile-form">
+            <div class="profile-grid">
+                <label>Full Name
+                    <input type="text" name="full_name" value="{{ user.full_name or '' }}">
+                </label>
+                <label>Role
+                    <input type="text" name="role" value="{{ user.role or '' }}" placeholder="e.g. Student">
+                </label>
+                <label>Avatar URL
+                    <input type="url" name="avatar_url" value="{{ user.avatar_url or '' }}" placeholder="https://...">
+                </label>
+                <label>GitHub
+                    <input type="url" name="github" value="{{ user.github or '' }}" placeholder="https://github.com/username">
+                </label>
+                <label>LinkedIn
+                    <input type="url" name="linkedin" value="{{ user.linkedin or '' }}" placeholder="https://linkedin.com/in/username">
+                </label>
+                <label>Daily goal (problems per day)
+                    <input type="number" name="daily_goal" value="{{ scores.daily_goal | default(5) }}" min="1" max="50" placeholder="e.g. 5">
+                </label>
+            </div>
+
+            <h3 style="margin-top:14px;">Change Password</h3>
+            <div class="profile-grid">
+                <label>Current Password
+                    <input type="password" name="current_password">
+                </label>
+                <label>New Password
+                    <input type="password" name="new_password">
+                </label>
+                <label>Confirm New Password
+                    <input type="password" name="confirm_password">
+                </label>
+            </div>
+
+            <button type="submit" class="primary-btn" style="margin-top:12px;">Save Changes</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Social & Progress</h2>
+        <p>
+            {% if user.github %}
+                <a href="{{ user.github }}" target="_blank">GitHub</a>
+            {% else %}
+                GitHub: Not linked
+            {% endif %}
+        </p>
+        <p>
+            {% if user.linkedin %}
+                <a href="{{ user.linkedin }}" target="_blank">LinkedIn</a>
+            {% else %}
+                LinkedIn: Not linked
+            {% endif %}
+        </p>
+        <p style="margin-top:8px;">
+            View detailed stats on the
+            <a href="{{ url_for('progress') }}">Progress Page</a>.
+        </p>
+    </section>
+</main>
+
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+<script src="{{ url_for('static', filename='profile_dropdown.js') }}"></script>
+</body>
+</html>
+

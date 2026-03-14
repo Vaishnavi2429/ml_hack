@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ competition.title }} - Compete</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+    <style>
+        .play-layout { display: flex; gap: 1rem; flex-wrap: wrap; }
+        .q-sidebar { flex: 0 0 260px; }
+        .q-list { list-style: none; }
+        .q-list li { margin-bottom: 6px; }
+        .q-list button { width: 100%; text-align: left; padding: 10px 12px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.3); background: rgba(15,23,42,0.6); color: #e5e7eb; cursor: pointer; }
+        .q-list button:hover { border-color: #3b82f6; }
+        .q-list button.active { border-color: #3b82f6; background: rgba(59,130,246,0.15); }
+        .q-list button .result { font-size: 0.75rem; margin-left: 6px; }
+        .editor-panel { flex: 1; min-width: 400px; }
+        .problem-desc { white-space: pre-wrap; font-size: 0.9rem; margin: 10px 0; padding: 10px; background: rgba(15,23,42,0.8); border-radius: 6px; border: 1px solid rgba(148,163,184,0.2); }
+        .sample-block { margin-top: 10px; padding: 10px; border-radius: 8px; background: #020617; border: 1px solid rgba(148,163,184,0.4); }
+        .sample-block pre { white-space: pre-wrap; font-size: 0.85rem; margin-top: 4px; }
+        #code-editor { width: 100%; min-height: 280px; padding: 10px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.6); background: #0f172a; color: #e5e7eb; font-family: monospace; font-size: 0.9rem; }
+        #submit-result { margin-top: 10px; padding: 10px; border-radius: 6px; font-size: 0.9rem; }
+        #submit-result.correct { background: rgba(34,197,94,0.2); border: 1px solid rgba(34,197,94,0.5); }
+        #submit-result.incorrect { background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.5); }
+        #submit-result.error { background: rgba(245,158,11,0.2); border: 1px solid rgba(245,158,11,0.5); }
+        .test-results-list { margin-top: 10px; font-size: 0.9rem; }
+        .test-results-list div { padding: 4px 0; font-family: monospace; }
+        .test-results-list .passed { color: #22c55e; }
+        .test-results-list .failed { color: #f87171; }
+        .timer-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: rgba(30,58,138,0.3); border-radius: 8px; margin-bottom: 1rem; border: 1px solid rgba(59,130,246,0.4); }
+        .timer-bar .time-remaining { font-size: 1.25rem; font-weight: 700; color: #93c5fd; }
+        .timer-bar .time-remaining.expired { color: #f87171; }
+        .timer-bar .solved-count { font-size: 0.95rem; color: #94a3b8; }
+        .completed-banner { padding: 12px 16px; background: rgba(34,197,94,0.2); border: 1px solid rgba(34,197,94,0.5); border-radius: 8px; margin-bottom: 1rem; color: #86efac; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+        .completed-banner .icon { font-size: 1.5rem; }
+        .sample-case-item { margin-bottom: 12px; padding: 8px; background: rgba(2,6,23,0.8); border-radius: 6px; border: 1px solid rgba(148,163,184,0.3); }
+        .sample-case-item h5 { font-size: 0.85rem; margin-bottom: 4px; color: #94a3b8; }
+        .discussion-panel { flex: 0 0 300px; min-width: 260px; display: flex; flex-direction: column; max-height: 560px; }
+        .discussion-panel .card { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+        .discussion-head { font-size: 1rem; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .discussion-filter { padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.4); background: rgba(15,23,42,0.6); color: inherit; font-size: 0.85rem; }
+        .discussion-messages { flex: 1; overflow-y: auto; padding: 8px 0; margin: 8px 0; border-top: 1px solid rgba(148,163,184,0.2); border-bottom: 1px solid rgba(148,163,184,0.2); min-height: 120px; }
+        .discussion-msg { padding: 8px 10px; margin-bottom: 8px; border-radius: 8px; background: rgba(15,23,42,0.6); border: 1px solid rgba(148,163,184,0.2); }
+        .discussion-msg .msg-meta { font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; }
+        .discussion-msg .msg-meta .msg-user { font-weight: 600; color: #93c5fd; }
+        .discussion-msg .msg-body { font-size: 0.9rem; white-space: pre-wrap; word-break: break-word; }
+        .discussion-post { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+        .discussion-post textarea { width: 100%; min-height: 72px; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.5); background: #0f172a; color: #e5e7eb; font-size: 0.9rem; resize: vertical; }
+        .discussion-post button { align-self: flex-start; padding: 8px 16px; }
+    </style>
+</head>
+<body>
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1>{{ competition.title }}</h1>
+    </div>
+    <div class="top-bar-right">
+        <a href="{{ url_for('compete') }}" class="secondary-btn">Back to Compete</a>
+    </div>
+</header>
+
+<main class="container">
+    {% if review_mode %}
+    <div class="completed-banner" style="background: rgba(148,163,184,0.2); border-color: rgba(148,163,184,0.5); color: #cbd5e1;">
+        <span class="icon">📋</span>
+        <span>Competition ended — view questions and your submissions only.</span>
+    </div>
+    {% else %}
+    <div class="timer-bar">
+        <span class="time-remaining" id="timer-display">--:--:--</span>
+        <span class="solved-count" id="solved-display">Solved: {{ solved_count }}/{{ total_questions }}</span>
+    </div>
+    {% endif %}
+    {% if assessment_completed %}
+    <div class="completed-banner">
+        <span class="icon">✓</span>
+        <span>Assessment completed — you have solved all questions!</span>
+    </div>
+    {% endif %}
+    <div class="play-layout">
+        <div class="q-sidebar card">
+            <h3>Questions</h3>
+            <ul class="q-list">
+                {% for q in competition.questions %}
+                <li>
+                    <button type="button" class="q-btn {% if loop.index0 == 0 %}active{% endif %}" data-qindex="{{ loop.index0 }}" data-qid="{{ q.question_id }}">
+                        {{ q.title }} ({{ q.difficulty }})
+                        <span class="result" data-qid="{{ q.question_id }}"></span>
+                    </button>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="editor-panel card">
+            <h2 id="problem-title">{{ competition.questions[0].title if competition.questions else '' }}</h2>
+            <div id="problem-desc" class="problem-desc"></div>
+            <div id="sample-block" class="sample-block" style="display:none;">
+                <h4>Sample cases (visible)</h4>
+                <div id="sample-cases-list"></div>
+            </div>
+            <div style="margin-top:12px;">
+                <label>Your code (Python)</label>
+                <textarea id="code-editor" spellcheck="false" {% if review_mode %}readonly{% endif %}></textarea>
+            </div>
+            {% if not review_mode %}
+            <div style="margin-top:10px; display:flex; gap:8px;">
+                <button type="button" class="primary-btn" id="btn-submit">Submit</button>
+            </div>
+            <div id="submit-result" style="display:none;">
+                <div id="submit-result-summary"></div>
+                <div id="submit-result-tests" class="test-results-list"></div>
+            </div>
+            {% endif %}
+        </div>
+        <div class="discussion-panel card">
+            <h3 class="discussion-head">Group discussion</h3>
+            <p style="font-size:0.8rem;color:#94a3b8;margin-bottom:8px;">Discuss problems with other participants.</p>
+            <label for="discussion-filter" style="font-size:0.85rem;">Show:</label>
+            <select id="discussion-filter" class="discussion-filter" aria-label="Filter by problem">
+                <option value="">All problems</option>
+                {% for q in competition.questions %}
+                <option value="{{ q.question_id }}">{{ q.title }}</option>
+                {% endfor %}
+            </select>
+            <div id="discussion-messages" class="discussion-messages"></div>
+            {% if not review_mode %}
+            <div class="discussion-post">
+                <textarea id="discussion-input" placeholder="Write a message..." maxlength="2000" rows="3"></textarea>
+                <button type="button" class="primary-btn" id="discussion-post-btn">Post</button>
+            </div>
+            {% else %}
+            <p style="font-size:0.85rem;color:#94a3b8;">Discussion is read-only for ended competitions.</p>
+            {% endif %}
+        </div>
+    </div>
+</main>
+
+<script type="application/json" id="competition-data">{{ competition | tojson }}</script>
+<script type="application/json" id="competition-id">{{ competition_id | tojson }}</script>
+<script type="application/json" id="user-submissions">{{ user_submissions | tojson }}</script>
+<script type="application/json" id="review-mode">{{ review_mode | default(false) | tojson }}</script>
+<script>
+(function() {
+    const competition = JSON.parse(document.getElementById("competition-data").textContent || "{}");
+    const competitionId = JSON.parse(document.getElementById("competition-id").textContent || '""');
+    const userSubmissions = JSON.parse(document.getElementById("user-submissions").textContent || "{}");
+    const reviewMode = JSON.parse(document.getElementById("review-mode").textContent || "false");
+    const questions = competition.questions || [];
+
+    function escapeHtml(t) {
+        const div = document.createElement("div");
+        div.textContent = t;
+        return div.innerHTML;
+    }
+
+    let currentQIndex = 0;
+
+    // Timer: countdown to end_time (only when not in review mode)
+    if (!reviewMode) {
+        const endTimeStr = competition.end_time;
+        if (endTimeStr) {
+            function updateTimer() {
+                const el = document.getElementById("timer-display");
+                if (!el) return;
+                const end = new Date(endTimeStr);
+                const now = new Date();
+                const diff = Math.max(0, (end - now) / 1000);
+                if (diff <= 0) {
+                    el.textContent = "Time's up";
+                    el.classList.add("expired");
+                    return;
+                }
+                const h = Math.floor(diff / 3600);
+                const m = Math.floor((diff % 3600) / 60);
+                const s = Math.floor(diff % 60);
+                el.textContent = (h > 0 ? String(h).padStart(2, "0") + ":" : "") + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+                el.classList.remove("expired");
+            }
+            updateTimer();
+            setInterval(updateTimer, 1000);
+        }
+    }
+
+    function getQuestion(qId) {
+        return questions.find(q => String(q.question_id) === String(qId));
+    }
+
+    function renderQuestion(q) {
+        if (!q) return;
+        document.getElementById("problem-title").textContent = q.title + " (" + q.difficulty + ")";
+        let html = (q.problem_description || "").replace(/\n/g, "<br>");
+        if (q.input_format) html += "<br><strong>Input format:</strong><br>" + (q.input_format || "").replace(/\n/g, "<br>");
+        if (q.output_format) html += "<br><strong>Output format:</strong><br>" + (q.output_format || "").replace(/\n/g, "<br>");
+        if (q.constraints) html += "<br><strong>Constraints:</strong><br>" + (q.constraints || "").replace(/\n/g, "<br>");
+        document.getElementById("problem-desc").innerHTML = html;
+        const sampleBlock = document.getElementById("sample-block");
+        const sampleCases = q.sample_cases && q.sample_cases.length ? q.sample_cases : (q.sample_input || q.sample_output ? [{ input: q.sample_input || "", output: q.sample_output || "" }] : []);
+        if (sampleCases.length) {
+            sampleBlock.style.display = "block";
+            const listEl = document.getElementById("sample-cases-list");
+            listEl.innerHTML = sampleCases.map((s, i) => `
+                <div class="sample-case-item">
+                    <h5>Sample ${i + 1} Input</h5>
+                    <pre style="white-space:pre-wrap;font-size:0.85rem;margin:4px 0;">${escapeHtml(s.input || "")}</pre>
+                    <h5 style="margin-top:6px;">Sample ${i + 1} Output</h5>
+                    <pre style="white-space:pre-wrap;font-size:0.85rem;margin:4px 0;">${escapeHtml(s.output || "")}</pre>
+                </div>
+            `).join("");
+        } else {
+            sampleBlock.style.display = "none";
+        }
+        const sub = userSubmissions[q.question_id];
+        document.getElementById("code-editor").value = sub ? (sub.code || "") : "";
+        document.getElementById("submit-result").style.display = "none";
+        document.querySelectorAll(".q-btn").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.qindex === String(currentQIndex));
+        });
+        if (discussionFilterEl && q.question_id) {
+            discussionFilterEl.value = q.question_id;
+            if (typeof discussionFetch === "function") discussionFetch();
+        }
+        const resultSpan = document.querySelector(".q-list button[data-qid='" + q.question_id + "'] .result");
+        if (resultSpan) {
+            resultSpan.textContent = sub && sub.result === "correct" ? "✓" : "";
+            resultSpan.style.color = sub && sub.result === "correct" ? "#22c55e" : "";
+        }
+    }
+
+    document.querySelectorAll(".q-btn").forEach(btn => {
+        btn.addEventListener("click", function() {
+            currentQIndex = parseInt(this.dataset.qindex, 10);
+            const q = questions[currentQIndex];
+            renderQuestion(q);
+        });
+    });
+
+    const btnSubmit = document.getElementById("btn-submit");
+    if (btnSubmit && !reviewMode) btnSubmit.addEventListener("click", function() {
+        const q = questions[currentQIndex];
+        if (!q) return;
+        const code = document.getElementById("code-editor").value.trim();
+        const resultEl = document.getElementById("submit-result");
+        const summaryEl = document.getElementById("submit-result-summary");
+        const testsEl = document.getElementById("submit-result-tests");
+        resultEl.style.display = "block";
+        resultEl.className = "submit-result";
+        summaryEl.textContent = "Submitting...";
+        testsEl.innerHTML = "";
+
+        fetch("{{ url_for('api_competition_submit') }}", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify({
+                competition_id: competitionId,
+                question_id: q.question_id,
+                submitted_code: code,
+                language: "Python"
+            })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.error && !data.test_results) {
+                summaryEl.textContent = "Error: " + data.error;
+                resultEl.className = "submit-result error";
+                testsEl.innerHTML = "";
+                return;
+            }
+            resultEl.classList.add(data.result === "correct" ? "correct" : (data.result === "error" ? "error" : "incorrect"));
+            summaryEl.textContent = data.result === "correct" ? "Correct!" : (data.error ? "Error: " + data.error : "Some test cases failed.");
+            if (data.test_results && data.test_results.length) {
+                testsEl.innerHTML = data.test_results.map(function(t) {
+                    return "<div class=\"" + t.status + "\">" + t.label + ": " + t.status + "</div>";
+                }).join("");
+            } else {
+                testsEl.innerHTML = "";
+            }
+            const resultSpan = document.querySelector(".q-list button[data-qid='" + q.question_id + "'] .result");
+            const wasAlreadyCorrect = resultSpan && resultSpan.textContent.trim() === "✓";
+            if (resultSpan && data.result === "correct") {
+                resultSpan.textContent = "✓";
+                resultSpan.style.color = "#22c55e";
+            }
+            const solvedEl = document.getElementById("solved-display");
+            if (data.result === "correct" && solvedEl && !wasAlreadyCorrect) {
+                const parts = solvedEl.textContent.match(/(\d+)\/(\d+)/);
+                if (parts) {
+                    const solved = parseInt(parts[1], 10) + 1;
+                    const total = parseInt(parts[2], 10);
+                    solvedEl.textContent = "Solved: " + solved + "/" + total;
+                }
+            }
+        })
+        .catch(() => {
+            summaryEl.textContent = "Network error.";
+            testsEl.innerHTML = "";
+            resultEl.className = "submit-result error";
+        });
+    });
+
+    if (questions.length) renderQuestion(questions[0]);
+
+    // Group discussion: fetch, post, refresh
+    const discussionMessagesEl = document.getElementById("discussion-messages");
+    const discussionFilterEl = document.getElementById("discussion-filter");
+    const discussionInputEl = document.getElementById("discussion-input");
+    const discussionPostBtn = document.getElementById("discussion-post-btn");
+
+    function discussionFetch() {
+        const questionId = (discussionFilterEl && discussionFilterEl.value) || "";
+        const url = "/api/competition/" + competitionId + "/discussion" + (questionId ? "?question_id=" + encodeURIComponent(questionId) : "");
+        fetch(url).then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (!discussionMessagesEl) return;
+                const msgs = data.messages || [];
+                discussionMessagesEl.innerHTML = msgs.map(function(m) {
+                    const time = m.created_at ? new Date(m.created_at).toLocaleTimeString() : "";
+                    const qLabel = m.question_id && questions.length ? (questions.find(function(q) { return String(q.question_id) === String(m.question_id); }) || {}).title : null;
+                    return "<div class=\"discussion-msg\"><div class=\"msg-meta\"><span class=\"msg-user\">" + escapeHtml(m.username || "User") + "</span>" + (qLabel ? " · " + escapeHtml(qLabel) : "") + " · " + time + "</div><div class=\"msg-body\">" + escapeHtml(m.message || "") + "</div></div>";
+                }).join("") || "<p style=\"font-size:0.9rem;color:#94a3b8;\">No messages yet. Start the discussion!</p>";
+                discussionMessagesEl.scrollTop = discussionMessagesEl.scrollHeight;
+            })
+            .catch(function() {
+                if (discussionMessagesEl) discussionMessagesEl.innerHTML = "<p style=\"font-size:0.9rem;color:#94a3b8;\">Could not load discussion.</p>";
+            });
+    }
+
+    if (discussionFilterEl) discussionFilterEl.addEventListener("change", discussionFetch);
+    discussionFetch();
+    setInterval(discussionFetch, 5000);
+
+    if (discussionPostBtn && discussionInputEl && !reviewMode) {
+        discussionPostBtn.addEventListener("click", function() {
+            const text = discussionInputEl.value.trim();
+            if (!text) return;
+            discussionPostBtn.disabled = true;
+            const questionId = (discussionFilterEl && discussionFilterEl.value) || null;
+            const body = { message: text };
+            if (questionId) body.question_id = questionId;
+            fetch("/api/competition/" + competitionId + "/discussion", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            })
+            .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+            .then(function(res) {
+                discussionPostBtn.disabled = false;
+                if (res.ok) {
+                    discussionInputEl.value = "";
+                    discussionFetch();
+                } else {
+                    alert(res.data.error || "Failed to post.");
+                }
+            })
+            .catch(function() {
+                discussionPostBtn.disabled = false;
+                alert("Network error.");
+            });
+        });
+    }
+})();
+</script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>

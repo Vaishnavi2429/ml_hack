@@ -1,0 +1,6 @@
+Flask
+pymongo
+pandas
+scikit-learn
+joblib
+werkzeug

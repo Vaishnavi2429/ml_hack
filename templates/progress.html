@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Progress - Placement Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1>Your Progress</h1>
+        <p>Visual overview of your preparation.</p>
+    </div>
+    <div class="top-bar-right">
+        <a href="{{ url_for('dashboard') }}" class="secondary-btn">Dashboard</a>
+        <div class="streak-indicator" title="Submission streak">
+            <span class="streak-icon">🔥</span>
+            <span class="streak-count">{{ scores.streak | default(0) }}</span>
+        </div>
+        <div class="profile-dropdown">
+            <button type="button" class="profile-button" id="profile-toggle">👤</button>
+            <div class="profile-menu" id="profile-menu">
+                <a href="{{ url_for('profile') }}">Profile</a>
+                <a href="{{ url_for('progress') }}">Progress</a>
+                <a href="{{ url_for('logout') }}">Logout</a>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+    <section class="card progress-chart-card">
+        <h2>Coding Problems Solved by Difficulty</h2>
+        <div class="chart-wrapper">
+            <canvas id="coding-difficulty-chart"></canvas>
+        </div>
+    </section>
+
+    <section class="card progress-chart-card">
+        <h2>Daily Activity by Month</h2>
+        <label class="month-select-label">Select month
+            <select id="month-select" class="month-select">
+                {% for m in months_available %}
+                    <option value="{{ m.value }}" {% if loop.first %}selected{% endif %}>{{ m.label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <div id="activity-heatmap" class="heatmap-month-grid"></div>
+    </section>
+
+    <section class="card progress-chart-card">
+        <h2>Skill Progress Breakdown</h2>
+        <div class="chart-wrapper chart-wrapper-sm">
+            <canvas id="skill-pie-chart"></canvas>
+        </div>
+    </section>
+</main>
+
+<script>
+    const CODING_BY_DIFF = {{ coding_by_diff | tojson }};
+    const ACTIVITY = {{ activity | tojson }};
+    const SKILL_SCORES = {
+        coding: {{ scores.coding_score | default(0) }},
+        aptitude: {{ scores.aptitude_score | default(0) }},
+        communication: {{ scores.communication_score | default(0) }},
+    };
+</script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+<script src="{{ url_for('static', filename='progress.js') }}"></script>
+<script src="{{ url_for('static', filename='profile_dropdown.js') }}"></script>
+</body>
+</html>
+

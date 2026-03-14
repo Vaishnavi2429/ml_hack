@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Communication - Placement Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+</head>
+<body>
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1>Communication Skills Practice</h1>
+    </div>
+    <div class="top-bar-right">
+        <a href="{{ url_for('dashboard') }}" class="secondary-btn">Back to Dashboard</a>
+    </div>
+</header>
+
+<main class="container">
+    <section class="card">
+        <h2>Communication Dashboard</h2>
+        <p>Practice HR answers, email writing, and group discussions. Each activity contributes to your communication score used in placement prediction.</p>
+    </section>
+
+    <section class="card">
+        <h2>HR Interview Questions</h2>
+        <label>Select Question
+            <select id="hr-question-select">
+                {% for q in hr_questions %}
+                    <option value="{{ q.id }}">{{ q.text }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Your Answer
+            <textarea id="hr-answer" rows="6" placeholder="Type your HR answer here..."></textarea>
+        </label>
+        <button class="primary-btn" type="button" onclick="submitHr()">Submit HR Answer</button>
+        <p id="hr-result" style="margin-top:8px;"></p>
+    </section>
+
+    <section class="card">
+        <h2>Email Writing Practice</h2>
+        <label>Select Task
+            <select id="email-task-select">
+                {% for t in email_tasks %}
+                    <option value="{{ t.id }}">{{ t.text }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Your Email
+            <textarea id="email-answer" rows="8" placeholder="Compose your email here..."></textarea>
+        </label>
+        <button class="primary-btn" type="button" onclick="submitEmail()">Submit Email</button>
+        <p id="email-result" style="margin-top:8px;"></p>
+    </section>
+
+    <section class="card">
+        <h2>Group Discussion Practice</h2>
+        <label>Select Topic
+            <select id="gd-topic-select">
+                {% for t in gd_topics %}
+                    <option value="{{ t.id }}">{{ t.text }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Your Opinion
+            <textarea id="gd-answer" rows="8" placeholder="Write your thoughts and reasoning..."></textarea>
+        </label>
+        <button class="primary-btn" type="button" onclick="submitGd()">Submit GD Response</button>
+        <p id="gd-result" style="margin-top:8px;"></p>
+    </section>
+</main>
+
+<script>
+    async function submitHr(){
+        const qid = document.getElementById("hr-question-select").value;
+        const answer = document.getElementById("hr-answer").value.trim();
+        const resultEl = document.getElementById("hr-result");
+        resultEl.textContent = "";
+
+        if(!answer){
+            resultEl.textContent = "Please type your answer before submitting.";
+            return;
+        }
+
+        try{
+            const res = await fetch("/api/communication/hr", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({question_id: qid, answer})
+            });
+            const data = await res.json();
+            if(!res.ok){
+                throw new Error(data.error || "Failed to submit HR answer");
+            }
+            resultEl.textContent = `HR Answer Score: ${data.score.toFixed(1)} / 10`;
+        }catch(e){
+            resultEl.textContent = e.message;
+        }
+    }
+
+    async function submitEmail(){
+        const tid = document.getElementById("email-task-select").value;
+        const answer = document.getElementById("email-answer").value.trim();
+        const resultEl = document.getElementById("email-result");
+        resultEl.textContent = "";
+
+        if(!answer){
+            resultEl.textContent = "Please write the email content before submitting.";
+            return;
+        }
+
+        try{
+            const res = await fetch("/api/communication/email", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({task_id: tid, answer})
+            });
+            const data = await res.json();
+            if(!res.ok){
+                throw new Error(data.error || "Failed to submit email");
+            }
+            resultEl.textContent = `Email Score: ${data.score.toFixed(1)} / 10`;
+        }catch(e){
+            resultEl.textContent = e.message;
+        }
+    }
+
+    async function submitGd(){
+        const tid = document.getElementById("gd-topic-select").value;
+        const answer = document.getElementById("gd-answer").value.trim();
+        const resultEl = document.getElementById("gd-result");
+        resultEl.textContent = "";
+
+        if(!answer){
+            resultEl.textContent = "Please write your opinion before submitting.";
+            return;
+        }
+
+        try{
+            const res = await fetch("/api/communication/gd", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({topic_id: tid, answer})
+            });
+            const data = await res.json();
+            if(!res.ok){
+                throw new Error(data.error || "Failed to submit GD response");
+            }
+            resultEl.textContent = `GD Score: ${data.score.toFixed(1)} / 10`;
+        }catch(e){
+            resultEl.textContent = e.message;
+        }
+    }
+</script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>
+

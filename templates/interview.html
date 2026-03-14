@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Mock Interview - Placement Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+</head>
+<body class="interview-page">
+<header class="top-bar interview-top-bar">
+    <div class="top-bar-left">
+        <h1>Company Mock Interview</h1>
+        <p>Simulated 3-round interview experience</p>
+    </div>
+    <div class="top-bar-right">
+        <a href="{{ url_for('dashboard') }}" class="secondary-btn interview-back-btn">Back to Dashboard</a>
+    </div>
+</header>
+
+<main class="container interview-container">
+    <nav class="interview-stepper" id="interview-stepper" aria-label="Interview progress">
+        <div class="stepper-step" data-step="step-company"><span class="stepper-num">1</span><span class="stepper-label">Company</span></div>
+        <div class="stepper-line"></div>
+        <div class="stepper-step" data-step="step-aptitude"><span class="stepper-num">2</span><span class="stepper-label">Aptitude</span></div>
+        <div class="stepper-line"></div>
+        <div class="stepper-step" data-step="step-coding"><span class="stepper-num">3</span><span class="stepper-label">Coding</span></div>
+        <div class="stepper-line"></div>
+        <div class="stepper-step" data-step="step-hr"><span class="stepper-num">4</span><span class="stepper-label">HR</span></div>
+        <div class="stepper-line"></div>
+        <div class="stepper-step" data-step="step-result"><span class="stepper-num">5</span><span class="stepper-label">Result</span></div>
+    </nav>
+
+    <section class="card interview-card" id="step-company">
+        <div class="interview-card-head">
+            <span class="round-badge">Step 1</span>
+            <h2>Choose Company</h2>
+            <p class="interview-desc">Select a company to start your mock interview.</p>
+        </div>
+        <div class="interview-form-group">
+            <label class="interview-label" for="company-select">Company</label>
+            <select id="company-select" class="interview-select">
+                {% for c in companies %}
+                    <option value="{{ c }}">{{ c }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="interview-actions">
+            <button id="start-interview-btn" class="primary-btn interview-btn">Start Interview</button>
+        </div>
+        <p id="company-error" class="error-text" style="display:none;"></p>
+    </section>
+
+    <section class="card interview-card" id="step-aptitude" style="display:none;">
+        <div class="interview-card-head">
+            <span class="round-badge round-badge-aptitude">Round 1</span>
+            <h2>Aptitude</h2>
+            <p class="interview-desc">Answer 5 multiple-choice questions from Probability, Time &amp; Work, Logical Reasoning, and Percentages.</p>
+        </div>
+        <div id="aptitude-questions" class="interview-questions-list"></div>
+        <div class="interview-actions">
+            <button id="submit-aptitude-btn" class="primary-btn interview-btn">Submit Aptitude Round</button>
+        </div>
+        <p id="aptitude-summary" class="info-text"></p>
+    </section>
+
+    <section class="card interview-card" id="step-coding" style="display:none;">
+        <div class="interview-card-head">
+            <span class="round-badge round-badge-coding">Round 2</span>
+            <h2>Coding</h2>
+            <p class="interview-desc">Solve the following problem. For automatic evaluation, use Python.</p>
+        </div>
+        <div class="coding-problem">
+            <h3 id="coding-title" class="coding-title"></h3>
+            <p id="coding-description" class="coding-description"></p>
+            <div class="code-block">
+                <div class="code-block-row"><strong>Example Input</strong><pre id="coding-example-input"></pre></div>
+                <div class="code-block-row"><strong>Example Output</strong><pre id="coding-example-output"></pre></div>
+            </div>
+        </div>
+        <div class="interview-form-row">
+            <div class="interview-form-group">
+                <label class="interview-label" for="coding-language">Language</label>
+                <select id="coding-language" class="interview-select">
+                    <option>Python</option>
+                    <option>C++</option>
+                    <option>Java</option>
+                </select>
+            </div>
+        </div>
+        <div class="interview-form-group">
+            <label class="interview-label" for="coding-code">Your Code</label>
+            <textarea id="coding-code" class="interview-textarea" rows="12" placeholder="Write your solution here..."></textarea>
+        </div>
+        <div class="interview-actions">
+            <button id="submit-coding-btn" class="primary-btn interview-btn">Submit Coding Round</button>
+        </div>
+        <p id="coding-summary" class="info-text"></p>
+    </section>
+
+    <section class="card interview-card" id="step-hr" style="display:none;">
+        <div class="interview-card-head">
+            <span class="round-badge round-badge-hr">Round 3</span>
+            <h2>HR</h2>
+            <p class="interview-desc">Write clear, structured answers to the HR questions below.</p>
+        </div>
+        <div id="hr-questions" class="interview-questions-list"></div>
+        <div class="interview-actions">
+            <button id="submit-hr-btn" class="primary-btn interview-btn">Submit HR Round</button>
+        </div>
+        <p id="hr-summary" class="info-text"></p>
+    </section>
+
+    <section class="card interview-card interview-result-card" id="step-result" style="display:none;">
+        <div class="interview-card-head">
+            <span class="round-badge round-badge-result">Done</span>
+            <h2>Interview Result</h2>
+        </div>
+        <div class="result-grid">
+            <div class="result-item"><span class="result-label">Company</span><span id="res-company" class="result-value"></span></div>
+            <div class="result-item"><span class="result-label">Aptitude Score</span><span id="res-aptitude" class="result-value"></span><span class="result-max">/ 25</span></div>
+            <div class="result-item"><span class="result-label">Coding Score</span><span id="res-coding" class="result-value"></span><span class="result-max">/ 10</span></div>
+            <div class="result-item"><span class="result-label">HR Score</span><span id="res-hr" class="result-value"></span><span class="result-max">/ 10</span></div>
+            <div class="result-item result-item-total"><span class="result-label">Final Interview Score</span><span id="res-interview" class="result-value"></span></div>
+        </div>
+        <div class="result-section">
+            <h3>Placement Readiness (ML Model)</h3>
+            <div class="result-meta">
+                <p><span class="result-label">Status</span> <span id="res-placement-label" class="result-value"></span></p>
+                <p><span class="result-label">Model Score</span> <span id="res-placement-score" class="result-value"></span></p>
+                <p><span class="result-label">Weak Skills</span> <span id="res-placement-weak" class="result-value"></span></p>
+            </div>
+            <h4 class="feedback-title">Feedback</h4>
+            <ul id="res-feedback" class="feedback-list"></ul>
+        </div>
+    </section>
+</main>
+
+<script>
+    const APTITUDE_QUESTIONS = {{ aptitude_questions | tojson }};
+    const HR_QUESTIONS = {{ hr_questions | tojson }};
+    const BASE_COMMUNICATION_SCORE = {{ communication_score | default(0) }};
+
+    let currentInterviewId = null;
+    let currentCodingProblem = null;
+    let roundScores = {
+        aptitude: 0,
+        coding: 0,
+        hr: 0,
+        interview: 0,
+    };
+
+    function showSection(id) {
+        ["step-company", "step-aptitude", "step-coding", "step-hr", "step-result"].forEach(sectionId => {
+            const el = document.getElementById(sectionId);
+            if (!el) return;
+            el.style.display = sectionId === id ? "block" : "none";
+        });
+        document.querySelectorAll(".stepper-step").forEach((step) => {
+            step.classList.toggle("active", step.getAttribute("data-step") === id);
+            step.classList.toggle("past", step.getAttribute("data-step") !== id && ["step-company","step-aptitude","step-coding","step-hr","step-result"].indexOf(step.getAttribute("data-step")) < ["step-company","step-aptitude","step-coding","step-hr","step-result"].indexOf(id));
+        });
+        const target = document.getElementById(id);
+        if (target) {
+            target.scrollIntoView({ behavior: "smooth" });
+        }
+    }
+
+    function renderAptitudeQuestions() {
+        const container = document.getElementById("aptitude-questions");
+        container.innerHTML = "";
+        APTITUDE_QUESTIONS.forEach((q, idx) => {
+            const wrapper = document.createElement("div");
+            wrapper.className = "question-block";
+            const title = document.createElement("p");
+            title.innerHTML = `<strong>Q${idx + 1} (${q.topic}):</strong> ${q.question}`;
+            wrapper.appendChild(title);
+            q.options.forEach((opt, optIdx) => {
+                const label = document.createElement("label");
+                label.className = "option-label";
+                const input = document.createElement("input");
+                input.type = "radio";
+                input.name = q.id;
+                input.value = optIdx.toString();
+                label.appendChild(input);
+                const span = document.createElement("span");
+                span.textContent = opt;
+                label.appendChild(span);
+                wrapper.appendChild(label);
+            });
+            container.appendChild(wrapper);
+        });
+    }
+
+    function renderCodingProblem(problem) {
+        if (!problem) return;
+        currentCodingProblem = problem;
+        document.getElementById("coding-title").textContent = problem.title;
+        document.getElementById("coding-description").textContent = problem.description;
+        const sample = problem.samples && problem.samples.length ? problem.samples[0] : {input: "", output: ""};
+        document.getElementById("coding-example-input").textContent = sample.input || "";
+        document.getElementById("coding-example-output").textContent = sample.output || "";
+        const codeArea = document.getElementById("coding-code");
+        if (codeArea && problem.starter_code) {
+            codeArea.value = problem.starter_code;
+        }
+    }
+
+    function renderHrQuestions() {
+        const container = document.getElementById("hr-questions");
+        container.innerHTML = "";
+        HR_QUESTIONS.forEach((q, idx) => {
+            const wrapper = document.createElement("div");
+            wrapper.className = "question-block";
+            const title = document.createElement("p");
+            title.innerHTML = `<strong>Q${idx + 1}:</strong> ${q.text}`;
+            wrapper.appendChild(title);
+            const textarea = document.createElement("textarea");
+            textarea.rows = 5;
+            textarea.id = `hr-${q.id}`;
+            textarea.placeholder = "Write your answer here...";
+            wrapper.appendChild(textarea);
+            container.appendChild(wrapper);
+        });
+    }
+
+    async function callPredictAPI() {
+        const payload = {
+            coding_score: roundScores.coding,
+            aptitude_score: roundScores.aptitude,
+            communication_score: BASE_COMMUNICATION_SCORE,
+            interview_score: roundScores.interview,
+        };
+        try {
+            const res = await fetch("/predict", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            if (!res.ok) {
+                throw new Error("Prediction API failed");
+            }
+            const data = await res.json();
+            document.getElementById("res-placement-label").textContent = data.placement_label;
+            document.getElementById("res-placement-score").textContent = data.readiness_score;
+            document.getElementById("res-placement-weak").textContent =
+                (data.weak_skills || []).join(", ") || "None";
+            const list = document.getElementById("res-feedback");
+            list.innerHTML = "";
+            (data.suggestions || []).forEach((s) => {
+                const li = document.createElement("li");
+                li.textContent = s;
+                list.appendChild(li);
+            });
+        } catch (err) {
+            const list = document.getElementById("res-feedback");
+            list.innerHTML = "";
+            const li = document.createElement("li");
+            li.textContent = "Could not fetch placement prediction: " + err.message;
+            list.appendChild(li);
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        const startBtn = document.getElementById("start-interview-btn");
+        const submitAptBtn = document.getElementById("submit-aptitude-btn");
+        const submitCodingBtn = document.getElementById("submit-coding-btn");
+        const submitHrBtn = document.getElementById("submit-hr-btn");
+
+        showSection("step-company");
+        renderAptitudeQuestions();
+        renderHrQuestions();
+
+        startBtn.addEventListener("click", async () => {
+            const companySelect = document.getElementById("company-select");
+            const company = companySelect.value;
+            const errEl = document.getElementById("company-error");
+            errEl.style.display = "none";
+            try {
+                const res = await fetch("/api/mock_interview/start", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ company }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || "Could not start interview");
+                }
+                currentInterviewId = data.interview_id;
+                if (data.coding_problem) {
+                    renderCodingProblem(data.coding_problem);
+                }
+                document.getElementById("res-company").textContent = company;
+                showSection("step-aptitude");
+            } catch (err) {
+                errEl.textContent = err.message;
+                errEl.style.display = "block";
+            }
+        });
+
+        submitAptBtn.addEventListener("click", async () => {
+            if (!currentInterviewId) return;
+            const answers = {};
+            APTITUDE_QUESTIONS.forEach((q) => {
+                const checked = document.querySelector(`input[name='${q.id}']:checked`);
+                if (checked) {
+                    answers[q.id] = checked.value;
+                }
+            });
+            try {
+                const res = await fetch("/api/mock_interview/aptitude", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ interview_id: currentInterviewId, answers }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || "Failed to submit aptitude round");
+                }
+                roundScores.aptitude = data.aptitude_score;
+                const summary = document.getElementById("aptitude-summary");
+                summary.textContent = `You scored ${data.aptitude_score} points (${data.correct}/${data.total} correct).`;
+                showSection("step-coding");
+            } catch (err) {
+                document.getElementById("aptitude-summary").textContent = err.message;
+            }
+        });
+
+        submitCodingBtn.addEventListener("click", async () => {
+            if (!currentInterviewId) return;
+            const language = document.getElementById("coding-language").value;
+            const code = document.getElementById("coding-code").value;
+            try {
+                const res = await fetch("/api/mock_interview/coding", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ interview_id: currentInterviewId, language, code }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || "Failed to submit coding round");
+                }
+                roundScores.coding = data.coding_score;
+                const codingSummary = document.getElementById("coding-summary");
+                if (language.toLowerCase() !== "python") {
+                    codingSummary.textContent = `Coding score: ${data.coding_score} points (non-Python languages are stored and given partial credit).`;
+                } else {
+                    codingSummary.textContent = `Coding score: ${data.coding_score} points (${data.passed}/${data.total} test cases passed).`;
+                }
+                showSection("step-hr");
+            } catch (err) {
+                document.getElementById("coding-summary").textContent = err.message;
+            }
+        });
+
+        submitHrBtn.addEventListener("click", async () => {
+            if (!currentInterviewId) return;
+            const answers = {};
+            HR_QUESTIONS.forEach((q) => {
+                const textarea = document.getElementById(`hr-${q.id}`);
+                answers[q.id] = textarea ? textarea.value : "";
+            });
+            try {
+                const res = await fetch("/api/mock_interview/hr", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ interview_id: currentInterviewId, answers }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.error || "Failed to submit HR round");
+                }
+                roundScores.hr = data.hr_score;
+                document.getElementById("hr-summary").textContent =
+                    `HR round score: ${data.hr_score.toFixed(1)} / 10`;
+
+                const finishRes = await fetch("/api/mock_interview/finish", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ interview_id: currentInterviewId }),
+                });
+                const finishData = await finishRes.json();
+                if (!finishRes.ok) {
+                    throw new Error(finishData.error || "Failed to finalize interview");
+                }
+
+                roundScores.aptitude = finishData.aptitude_score;
+                roundScores.coding = finishData.coding_score;
+                roundScores.hr = finishData.hr_score;
+                roundScores.interview = finishData.interview_score;
+
+                document.getElementById("res-aptitude").textContent = finishData.aptitude_score;
+                document.getElementById("res-coding").textContent = finishData.coding_score;
+                document.getElementById("res-hr").textContent = finishData.hr_score.toFixed(1);
+                document.getElementById("res-interview").textContent = finishData.interview_score.toFixed(2);
+
+                await callPredictAPI();
+
+                showSection("step-result");
+            } catch (err) {
+                document.getElementById("hr-summary").textContent = err.message;
+            }
+        });
+    });
+</script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>

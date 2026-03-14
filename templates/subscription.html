@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Subscription Plans - Placement Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+    <style>
+        .plan-card { border: 1px solid var(--border, rgba(148,163,184,0.45)); border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; background: var(--bg-card, #020617); }
+        .plan-card h3 { margin-bottom: 0.5rem; font-size: 1.2rem; }
+        .plan-card .price { font-size: 1.5rem; font-weight: 700; color: #38bdf8; margin: 0.5rem 0; }
+        .plan-card ul { margin: 0.75rem 0; padding-left: 1.25rem; }
+        .plan-card li { margin-bottom: 0.35rem; font-size: 0.95rem; }
+        .plans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    </style>
+</head>
+<body>
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1>Subscription Plans</h1>
+        <p>Choose a plan that fits your preparation goals.</p>
+    </div>
+    <div class="top-bar-right">
+        <a href="{{ url_for('dashboard') if session.get('user_id') else url_for('login') }}" class="secondary-btn">Back to Dashboard</a>
+    </div>
+</header>
+
+<main class="container">
+    <section class="card">
+        <h2>Our Plans</h2>
+        <p style="margin-bottom: 1rem;">Get access to coding practice, mock interviews, aptitude tests, and placement readiness tracking.</p>
+        <div class="plans-grid">
+            <div class="plan-card">
+                <h3>Free</h3>
+                <div class="price">₹0 / month</div>
+                <ul>
+                    <li>Basic coding practice</li>
+                    <li>5 aptitude quizzes per topic</li>
+                    <li>1 mock interview per month</li>
+                    <li>Progress dashboard</li>
+                    <li>Community competitions (view only)</li>
+                </ul>
+            </div>
+            <div class="plan-card">
+                <h3>Pro</h3>
+                <div class="price">₹299 / month</div>
+                <ul>
+                    <li>Everything in Free</li>
+                    <li>Unlimited coding problems</li>
+                    <li>Unlimited aptitude quizzes</li>
+                    <li>Unlimited mock interviews</li>
+                    <li>Join & compete in all competitions</li>
+                    <li>Detailed analytics & leaderboards</li>
+                    <li>Email support</li>
+                </ul>
+            </div>
+            <div class="plan-card">
+                <h3>Premium</h3>
+                <div class="price">₹599 / month</div>
+                <ul>
+                    <li>Everything in Pro</li>
+                    <li>1-on-1 mentor session (1/month)</li>
+                    <li>Resume review</li>
+                    <li>Priority support</li>
+                    <li>Early access to new features</li>
+                    <li>Certificate of completion</li>
+                </ul>
+            </div>
+        </div>
+        <p style="margin-top: 1rem; font-size: 0.9rem; color: var(--text-muted, #94a3b8);">All plans include access to the AI-powered placement readiness predictor. Cancel anytime.</p>
+    </section>
+</main>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>

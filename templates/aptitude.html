@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Aptitude Practice - Placement Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+</head>
+<body>
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1>Aptitude Practice</h1>
+    </div>
+    <div class="top-bar-right">
+        <a href="{{ url_for('dashboard') }}" class="secondary-btn">Back to Dashboard</a>
+    </div>
+</header>
+
+<main class="container">
+    <section class="card">
+        <h2>Setup Your Quiz</h2>
+        <label>Topic
+            <select id="apt-topic" required>
+                {% for t in topics %}
+                    <option value="{{ t }}">{{ t }}</option>
+                {% endfor %}
+            </select>
+        </label>
+
+        <label>No. of Questions
+            <input type="number" id="apt-n" min="1" max="20" value="5" required>
+        </label>
+
+        <label>Timer (seconds)
+            <input type="number" id="apt-timer" min="10" max="3600" value="60" required>
+        </label>
+
+        <button class="primary-btn" id="apt-start-btn" type="button" onclick="startQuiz()">Start Quiz</button>
+        <p id="apt-setup-error" style="margin-top:8px; color:#fecaca;"></p>
+    </section>
+
+    <section class="card" id="quiz-card" style="display:none">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <h2>Aptitude Quiz</h2>
+            <div style="font-weight:700;">Time Left: <span id="time-left">--</span>s</div>
+        </div>
+        <div id="quiz-container" style="margin-top:10px;"></div>
+        <button class="secondary-btn" type="button" onclick="submitQuiz()">Submit Quiz</button>
+        <p id="apt-submit-error" style="margin-top:8px; color:#fecaca;"></p>
+    </section>
+
+    <section class="card" id="result-card" style="display:none">
+        <h2> Result</h2>
+        <p><strong>Correct:</strong> <span id="res-correct"></span></p>
+        <p><strong>Wrong:</strong> <span id="res-wrong"></span></p>
+        <p><strong>Score:</strong> <span id="res-score"></span>/100</p>
+        <p><strong>Time:</strong> <span id="res-elapsed"></span>s used (limit <span id="res-limit"></span>s)</p>
+        <h3 style="margin-top:10px;">Answer Review</h3>
+        <div id="review-container" style="margin-top:8px;"></div>
+    </section>
+</main>
+
+<script>
+    let quizId = null;
+    let timeLimit = 0;
+    let timerHandle = null;
+    let deadlineMs = 0;
+    let quizActive = false;
+
+    function qs(id){ return document.getElementById(id); }
+
+    async function startQuiz(){
+        if (quizActive) {
+            return;
+        }
+        qs("apt-setup-error").textContent = "";
+        qs("result-card").style.display = "none";
+        qs("quiz-card").style.display = "none";
+
+        const topicEl = qs("apt-topic");
+        const nEl = qs("apt-n");
+        const timerEl = qs("apt-timer");
+        const startBtn = qs("apt-start-btn");
+
+        const topic = topicEl.value;
+        const num_questions = parseInt(nEl.value, 10);
+        const time_limit = parseInt(timerEl.value, 10);
+
+        try{
+            const res = await fetch("/api/aptitude/start", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({topic, num_questions, time_limit})
+            });
+            const data = await res.json();
+            if(!res.ok){
+                throw new Error(data.error || "Failed to start quiz");
+            }
+
+            quizId = data.quiz_id;
+            timeLimit = data.time_limit;
+            renderQuestions(data.questions || []);
+            qs("quiz-card").style.display = "block";
+
+            // Lock setup controls while quiz is active
+            topicEl.disabled = true;
+            nEl.disabled = true;
+            timerEl.disabled = true;
+            startBtn.disabled = true;
+            quizActive = true;
+
+            // Start timer
+            deadlineMs = Date.now() + (timeLimit * 1000);
+            tickTimer();
+            timerHandle = setInterval(tickTimer, 250);
+        }catch(e){
+            qs("apt-setup-error").textContent = e.message;
+        }
+    }
+
+    function tickTimer(){
+        const left = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+        qs("time-left").textContent = left;
+        if(left <= 0){
+            clearInterval(timerHandle);
+            timerHandle = null;
+            submitQuiz(true);
+        }
+    }
+
+    function renderQuestions(questions){
+        const container = qs("quiz-container");
+        container.innerHTML = "";
+
+        questions.forEach((q, idx) => {
+            const block = document.createElement("div");
+            block.style.marginTop = "10px";
+            block.style.padding = "10px";
+            block.style.borderRadius = "10px";
+            block.style.border = "1px solid rgba(148,163,184,0.4)";
+            block.style.background = "#020617";
+
+            const title = document.createElement("div");
+            title.style.fontWeight = "700";
+            title.textContent = `Q${idx+1}. ${q.question}`;
+            block.appendChild(title);
+
+            (q.options || []).forEach((opt, oi) => {
+                const label = document.createElement("label");
+                label.className = "radio-option";
+                label.style.marginTop = "6px";
+
+                const input = document.createElement("input");
+                input.type = "radio";
+                input.name = `q_${q.id}`;
+                input.value = oi;
+
+                const span = document.createElement("span");
+                span.textContent = opt;
+
+                label.appendChild(input);
+                label.appendChild(span);
+                block.appendChild(label);
+            });
+
+            container.appendChild(block);
+        });
+    }
+
+    function collectAnswers(){
+        const answers = {};
+        const container = qs("quiz-container");
+        const radios = container.querySelectorAll("input[type='radio']");
+        radios.forEach(r => {
+            if(r.checked){
+                const qid = r.name.replace("q_", "");
+                answers[qid] = parseInt(r.value, 10);
+            }
+        });
+        return answers;
+    }
+
+    async function submitQuiz(auto=false){
+        qs("apt-submit-error").textContent = "";
+        if(!quizId){
+            qs("apt-submit-error").textContent = "Start the quiz first.";
+            return;
+        }
+        if(timerHandle){
+            clearInterval(timerHandle);
+            timerHandle = null;
+        }
+
+        const answers = collectAnswers();
+
+        try{
+            const res = await fetch("/api/aptitude/submit", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({quiz_id: quizId, answers})
+            });
+            const data = await res.json();
+            if(!res.ok){
+                throw new Error(data.error || "Failed to submit quiz");
+            }
+
+            qs("quiz-card").style.display = "none";
+            renderResult(data);
+            qs("result-card").style.display = "block";
+            qs("result-card").scrollIntoView({behavior:"smooth"});
+
+            // Unlock setup controls so user can start a new quiz
+            const topicEl = qs("apt-topic");
+            const nEl = qs("apt-n");
+            const timerEl = qs("apt-timer");
+            const startBtn = qs("apt-start-btn");
+            topicEl.disabled = false;
+            nEl.disabled = false;
+            timerEl.disabled = false;
+            startBtn.disabled = false;
+            quizActive = false;
+            quizId = null;
+        }catch(e){
+            qs("apt-submit-error").textContent = e.message;
+        }
+    }
+
+    function renderResult(data){
+        qs("res-correct").textContent = data.correct;
+        qs("res-wrong").textContent = data.wrong;
+        qs("res-score").textContent = data.score;
+        qs("res-elapsed").textContent = data.elapsed;
+        qs("res-limit").textContent = data.time_limit;
+
+        const review = qs("review-container");
+        review.innerHTML = "";
+
+        (data.details || []).forEach((d, idx) => {
+            const card = document.createElement("div");
+            card.style.marginTop = "10px";
+            card.style.padding = "10px";
+            card.style.borderRadius = "10px";
+            card.style.border = "1px solid rgba(148,163,184,0.4)";
+            card.style.background = d.passed ? "rgba(22,163,74,0.18)" : "rgba(220,38,38,0.18)";
+
+            const q = document.createElement("div");
+            q.style.fontWeight = "700";
+            q.textContent = `Q${idx+1}. ${d.question}`;
+            card.appendChild(q);
+
+            const ua = (d.user_answer == null) ? "Not answered" : d.options[d.user_answer];
+            const ca = d.options[d.correct_answer];
+
+            const p1 = document.createElement("div");
+            p1.style.marginTop = "6px";
+            p1.textContent = `Your Answer: ${ua}`;
+            card.appendChild(p1);
+
+            const p2 = document.createElement("div");
+            p2.style.marginTop = "4px";
+            p2.textContent = `Correct Answer: ${ca}`;
+            card.appendChild(p2);
+
+            review.appendChild(card);
+        });
+    }
+</script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>
+

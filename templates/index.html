@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title> Placement Preparation Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+</head>
+<body>
+    <header class="header">
+        <h1>Placement Preperation Dashboard</h1>
+        <p>Self-assessment, mock interviews, and ML-based placement readiness prediction.</p>
+    </header>
+
+    <main class="container">
+        <!-- Simple login / profile placeholder -->
+        <section class="card login-section">
+            <h2>Student Login</h2>
+            <p>(Demo: no authentication, just enter your name)</p>
+            <input type="text" id="studentName" placeholder="Enter your name" />
+        </section>
+
+        <!-- Skill Flashcards -->
+        <section class="card">
+            <h2>Skill Dashboard</h2>
+            <div class="flashcards">
+                <div class="flashcard" onclick="showSection('coding-roadmap')">
+                    <h3>Coding</h3>
+                    <p>Data structures, algorithms, problem solving.</p>
+                </div>
+                <div class="flashcard" onclick="showSection('aptitude-roadmap')">
+                    <h3>Aptitude</h3>
+                    <p>Quantitative, logical reasoning, puzzles.</p>
+                </div>
+                <div class="flashcard" onclick="showSection('communication-roadmap')">
+                    <h3>Communication</h3>
+                    <p>Resume, HR questions, GD, presentations.</p>
+                </div>
+                <div class="flashcard" onclick="showSection('interview-roadmap')">
+                    <h3>Interview Preparation</h3>
+                    <p>Company-based mock tests and Q&A.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Roadmaps -->
+        <section id="coding-roadmap" class="card hidden">
+            <h2>Coding Roadmap</h2>
+            <ul>
+                <li>Learn programming basics (syntax, control structures, functions).</li>
+                <li>Understand core data structures (arrays, linked lists, stacks, queues, trees, graphs).</li>
+                <li>Study algorithms (searching, sorting, recursion, DP, greedy, backtracking).</li>
+                <li>Practice on platforms like LeetCode, HackerRank, CodeChef, or Codeforces.</li>
+                <li>Participate in coding contests to improve speed and accuracy.</li>
+            </ul>
+        </section>
+
+        <section id="aptitude-roadmap" class="card hidden">
+            <h2>Aptitude Roadmap</h2>
+            <ul>
+                <li>Quantitative aptitude: percentages, ratios, profit & loss, simple & compound interest.</li>
+                <li>Logical reasoning: series, patterns, blood relations, seating arrangements.</li>
+                <li>Time and work, time-speed-distance, pipes & cisterns.</li>
+                <li>Probability, permutations & combinations, puzzles.</li>
+                <li>Practice with timed tests to improve speed and accuracy.</li>
+            </ul>
+        </section>
+
+        <section id="communication-roadmap" class="card hidden">
+            <h2>Communication Roadmap</h2>
+            <ul>
+                <li>Resume preparation: concise, impact-oriented bullet points and clear formatting.</li>
+                <li>Practice HR questions: strengths, weaknesses, leadership, conflict resolution.</li>
+                <li>Participate in group discussions; work on clarity, structure, and confidence.</li>
+                <li>Develop presentation skills with slides and storytelling.</li>
+                <li>Improve spoken English and body language with mock sessions.</li>
+            </ul>
+        </section>
+
+        <section id="interview-roadmap" class="card hidden">
+            <h2>Interview Preparation</h2>
+            <ul>
+                <li>Technical interview questions: data structures, algorithms, OOP, DBMS, OS, CN.</li>
+                <li>Behavioral interview questions: STAR method, real-life examples.</li>
+                <li>System design basics: scalability, reliability, database choices.</li>
+                <li>Company-specific patterns: previous year questions and coding rounds.</li>
+            </ul>
+
+            <!-- Company-based mock interview -->
+            <div class="mock-section">
+                <h3>Company-Based Mock Interview</h3>
+                <label for="companySelect">Select Company:</label>
+                <select id="companySelect" onchange="loadCompanyMock()">
+                    <option value="">-- Select --</option>
+                    <option value="TCS">TCS</option>
+                    <option value="Infosys">Infosys</option>
+                    <option value="Amazon">Amazon</option>
+                    <option value="Google">Google</option>
+                    <option value="Accenture">Accenture</option>
+                </select>
+
+                <div id="mockContainer" class="mock-container hidden">
+                    <h4 id="mockTitle"></h4>
+
+                    <form id="mockForm" onsubmit="submitMock(event)">
+                        <div class="mock-block">
+                            <h5>Coding Question</h5>
+                            <p id="codingQuestion"></p>
+                            <label>Your Answer:</label>
+                            <textarea id="codingAnswer" placeholder="Describe your approach / pseudo-code"></textarea>
+                        </div>
+
+                        <div class="mock-block">
+                            <h5>Aptitude Question</h5>
+                            <p id="aptitudeQuestion"></p>
+                            <label>Choose the correct option:</label>
+                            <div id="aptitudeOptions"></div>
+                        </div>
+
+                        <div class="mock-block">
+                            <h5>Communication / HR Question</h5>
+                            <p id="communicationQuestion"></p>
+                            <textarea id="communicationAnswer" placeholder="Write your answer here"></textarea>
+                        </div>
+
+                        <div class="mock-block">
+                            <h5>Technical/Behavioral Interview Question</h5>
+                            <p id="interviewQuestion"></p>
+                            <textarea id="interviewAnswer" placeholder="Write your answer here"></textarea>
+                        </div>
+
+                        <!-- Academic features for ML model -->
+                        <h4>Academic & Profile Details (for ML model)</h4>
+                        <div class="academic-grid">
+                            <label>SSC Percentage:
+                                <input type="number" id="ssc_p" step="0.01" placeholder="e.g., 85" required>
+                            </label>
+                            <label>HSC Percentage:
+                                <input type="number" id="hsc_p" step="0.01" placeholder="e.g., 80" required>
+                            </label>
+                            <label>Degree Percentage:
+                                <input type="number" id="degree_p" step="0.01" placeholder="e.g., 75" required>
+                            </label>
+                            <label>Aptitude Test Percentage (etest_p):
+                                <input type="number" id="etest_p" step="0.01" placeholder="e.g., 70" required>
+                            </label>
+                            <label>MBA Percentage:
+                                <input type="number" id="mba_p" step="0.01" placeholder="e.g., 72" required>
+                            </label>
+                            <label>Work Experience:
+                                <select id="workex" required>
+                                    <option value="No">No</option>
+                                    <option value="Yes">Yes</option>
+                                </select>
+                            </label>
+                            <label>Specialisation:
+                                <select id="specialisation" required>
+                                    <option value="Mkt&Fin">Marketing & Finance</option>
+                                    <option value="Mkt&HR">Marketing & HR</option>
+                                </select>
+                            </label>
+                        </div>
+
+                        <button type="submit" class="primary-btn">Submit Mock & Get Prediction</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- Results Section -->
+        <section id="result-section" class="card hidden">
+            <h2>Placement Readiness Result</h2>
+            <p><strong>Status:</strong> <span id="placementLabel"></span></p>
+            <p><strong>Placement Probability (ML):</strong> <span id="placementProbability"></span>%</p>
+            <p><strong>Overall Readiness Score:</strong> <span id="readinessScore"></span>/100</p>
+            <p><strong>Weak Skill Areas:</strong> <span id="weakAreas"></span></p>
+            <h3>Suggested Improvements</h3>
+            <ul id="suggestionsList"></ul>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>AI-Powered Self-Assessment Placement Preparation Dashboard</p>
+    </footer>
+
+    <script>
+        // Simple roadmap / section toggling
+        function showSection(id) {
+            const sections = ["coding-roadmap", "aptitude-roadmap", "communication-roadmap", "interview-roadmap"];
+            sections.forEach(sec => {
+                document.getElementById(sec).classList.add("hidden");
+            });
+            document.getElementById(id).classList.remove("hidden");
+            window.scrollTo({ top: document.getElementById(id).offsetTop - 60, behavior: "smooth" });
+        }
+
+        // Company mock data (simplified)
+        const companyMocks = {
+            "TCS": {
+                coding: "Write a program to find the second largest element in an array.",
+                aptitude: {
+                    question: "If a train travels 180 km in 3 hours, what is its speed?",
+                    options: [
+                        { text: "40 km/h", correct: false },
+                        { text: "50 km/h", correct: false },
+                        { text: "60 km/h", correct: true },
+                        { text: "70 km/h", correct: false },
+                    ]
+                },
+                communication: "Tell me about a time you worked in a team and resolved a conflict.",
+                interview: "Explain the difference between a stack and a queue with real-life examples."
+            },
+            "Infosys": {
+                coding: "Check whether a given string is a palindrome or not.",
+                aptitude: {
+                    question: "What is the next number in the series: 2, 6, 12, 20, ?",
+                    options: [
+                        { text: "28", correct: true },
+                        { text: "30", correct: false },
+                        { text: "32", correct: false },
+                        { text: "34", correct: false },
+                    ]
+                },
+                communication: "Describe a challenge you faced and how you overcame it.",
+                interview: "What is normalization in databases and why is it important?"
+            },
+            "Amazon": {
+                coding: "Given an array and a target sum, find two numbers that add up to the target.",
+                aptitude: {
+                    question: "A sum of money doubles itself in 10 years at simple interest. What is the rate of interest per annum?",
+                    options: [
+                        { text: "5%", correct: false },
+                        { text: "7.5%", correct: false },
+                        { text: "10%", correct: true },
+                        { text: "12%", correct: false },
+                    ]
+                },
+                communication: "Tell me about a time you disagreed with your manager. How did you handle it?",
+                interview: "How would you design a URL shortener like bit.ly?"
+            },
+            "Google": {
+                coding: "Implement an algorithm to detect a cycle in a linked list.",
+                aptitude: {
+                    question: "The average of five numbers is 26. If one number is removed, the average becomes 24. What is the removed number?",
+                    options: [
+                        { text: "30", correct: true },
+                        { text: "28", correct: false },
+                        { text: "26", correct: false },
+                        { text: "24", correct: false },
+                    ]
+                },
+                communication: "Explain a complex technical concept in a simple way to a non-technical person.",
+                interview: "How would you design a scalable search engine for the web?"
+            },
+            "Accenture": {
+                coding: "Write a program to count the frequency of each character in a string.",
+                aptitude: {
+                    question: "If 15 men can complete a work in 12 days, in how many days can 10 men complete the same work?",
+                    options: [
+                        { text: "16 days", correct: true },
+                        { text: "18 days", correct: false },
+                        { text: "20 days", correct: false },
+                        { text: "22 days", correct: false },
+                    ]
+                },
+                communication: "How do you handle tight deadlines and multiple tasks?",
+                interview: "Explain the difference between process and thread."
+            }
+        };
+
+        function loadCompanyMock() {
+            const company = document.getElementById("companySelect").value;
+            const container = document.getElementById("mockContainer");
+            if (!company || !companyMocks[company]) {
+                container.classList.add("hidden");
+                return;
+            }
+
+            const mock = companyMocks[company];
+            document.getElementById("mockTitle").innerText = company + " Mock Test";
+
+            document.getElementById("codingQuestion").innerText = mock.coding;
+            document.getElementById("aptitudeQuestion").innerText = mock.aptitude.question;
+
+            const aptitudeOptionsDiv = document.getElementById("aptitudeOptions");
+            aptitudeOptionsDiv.innerHTML = "";
+            mock.aptitude.options.forEach((opt, idx) => {
+                const id = "apt_opt_" + idx;
+                const label = document.createElement("label");
+                label.classList.add("radio-option");
+
+                const input = document.createElement("input");
+                input.type = "radio";
+                input.name = "aptitudeAnswer";
+                input.value = idx;
+                input.id = id;
+                input.dataset.correct = opt.correct ? "true" : "false";
+
+                const span = document.createElement("span");
+                span.innerText = opt.text;
+
+                label.appendChild(input);
+                label.appendChild(span);
+                aptitudeOptionsDiv.appendChild(label);
+            });
+
+            document.getElementById("communicationQuestion").innerText = mock.communication;
+            document.getElementById("interviewQuestion").innerText = mock.interview;
+
+            container.classList.remove("hidden");
+            window.scrollTo({ top: container.offsetTop - 60, behavior: "smooth" });
+        }
+
+        // Simple scoring logic
+        function calculateScores() {
+            let codingScore = 0;
+            let aptitudeScore = 0;
+            let communicationScore = 0;
+            let interviewScore = 0;
+
+            // Coding: we just check if student typed something, reward effort
+            const codingAns = document.getElementById("codingAnswer").value.trim();
+            if (codingAns.length > 0) {
+                codingScore = 70;
+                if (codingAns.length > 100) codingScore = 85;
+            }
+
+            // Aptitude: check correct radio
+            const selectedApt = document.querySelector("input[name='aptitudeAnswer']:checked");
+            if (selectedApt) {
+                aptitudeScore = selectedApt.dataset.correct === "true" ? 90 : 40;
+            }
+
+            // Communication: length-based heuristic
+            const commAns = document.getElementById("communicationAnswer").value.trim();
+            if (commAns.length > 0) {
+                communicationScore = 70;
+                if (commAns.length > 120) communicationScore = 85;
+            }
+
+            // Interview: same heuristic
+            const intAns = document.getElementById("interviewAnswer").value.trim();
+            if (intAns.length > 0) {
+                interviewScore = 70;
+                if (intAns.length > 120) interviewScore = 85;
+            }
+
+            return { codingScore, aptitudeScore, communicationScore, interviewScore };
+        }
+
+        async function submitMock(event) {
+            event.preventDefault();
+
+            const { codingScore, aptitudeScore, communicationScore, interviewScore } = calculateScores();
+
+            // Collect academic/profile features for ML model
+            const payload = {
+                ssc_p: parseFloat(document.getElementById("ssc_p").value),
+                hsc_p: parseFloat(document.getElementById("hsc_p").value),
+                degree_p: parseFloat(document.getElementById("degree_p").value),
+                etest_p: parseFloat(document.getElementById("etest_p").value),
+                mba_p: parseFloat(document.getElementById("mba_p").value),
+                workex: document.getElementById("workex").value,
+                specialisation: document.getElementById("specialisation").value,
+
+                coding_score: codingScore,
+                aptitude_score: aptitudeScore,
+                communication_score: communicationScore,
+                interview_score: interviewScore
+            };
+
+            try {
+                const res = await fetch("/predict", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!res.ok) {
+                    throw new Error("Network response was not ok");
+                }
+
+                const result = await res.json();
+                renderResult(result, { codingScore, aptitudeScore, communicationScore, interviewScore });
+            } catch (err) {
+                alert("Error while predicting: " + err.message);
+            }
+        }
+
+        function renderResult(result, scores) {
+            document.getElementById("result-section").classList.remove("hidden");
+
+            document.getElementById("placementLabel").innerText = result.placement_label || "";
+            document.getElementById("placementProbability").innerText = result.placement_probability?.toFixed(2) ?? "";
+            document.getElementById("readinessScore").innerText = result.readiness_score?.toFixed(2) ?? "";
+
+            const weakAreas = (result.weak_areas || []).join(", ");
+            document.getElementById("weakAreas").innerText = weakAreas || "None";
+
+            const suggestionsList = document.getElementById("suggestionsList");
+            suggestionsList.innerHTML = "";
+            (result.suggestions || []).forEach(s => {
+                const li = document.createElement("li");
+                li.innerText = s;
+                suggestionsList.appendChild(li);
+            });
+
+            window.scrollTo({ top: document.getElementById("result-section").offsetTop - 60, behavior: "smooth" });
+        }
+    </script>
+    <script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>
+

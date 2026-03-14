@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Add Competition - Admin</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+    <style>
+        .form-block { margin-bottom: 1.5rem; }
+        .form-block label { display: block; margin-top: 6px; font-size: 0.9rem; }
+        .form-block input, .form-block textarea, .form-block select {
+            margin-top: 4px; padding: 8px 10px; width: 100%; max-width: 500px;
+            border-radius: 7px; border: 1px solid rgba(148,163,184,0.6);
+            background: #0f172a; color: #e5e7eb;
+        }
+        .form-block textarea { min-height: 80px; }
+        .question-block { border: 1px solid rgba(148,163,184,0.3); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: rgba(15,23,42,0.6); }
+        .question-block h4 { margin-bottom: 8px; color: #94a3b8; }
+        .test-case-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+        .test-case-row textarea { flex: 1; min-height: 50px; }
+        .test-case-row .remove-case { flex: 0 0 auto; padding: 6px 10px; }
+        .cases-section { margin-top: 12px; padding: 10px; border: 1px dashed rgba(148,163,184,0.4); border-radius: 6px; }
+        .cases-section h5 { font-size: 0.9rem; margin-bottom: 8px; color: #94a3b8; }
+        #questions-container { margin-top: 1rem; }
+    </style>
+</head>
+<body>
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1>Add Competition</h1>
+    </div>
+    <div class="top-bar-right">
+        <a href="{{ url_for('dashboard') }}" class="secondary-btn">Dashboard</a>
+        <a href="{{ url_for('competition_analytics') }}" class="secondary-btn">Analytics</a>
+    </div>
+</header>
+
+<main class="container">
+    <section class="card">
+        {% if error %}
+            <div class="error">{{ error }}</div>
+        {% endif %}
+        <form method="post" id="competition-form">
+            <div class="form-block">
+                <label>Competition Title *</label>
+                <input type="text" name="title" required placeholder="e.g. Weekly Coding Challenge">
+            </div>
+            <div class="form-block">
+                <label>Number of Questions *</label>
+                <input type="number" name="num_questions" id="num_questions" min="1" value="1" required>
+            </div>
+            <div class="form-block">
+                <label>Competition Duration (minutes) *</label>
+                <input type="number" name="duration" min="1" value="60" required>
+            </div>
+            <div class="form-block">
+                <label>Competition Start Time (ISO format, e.g. 2025-03-15T10:00:00) *</label>
+                <input type="datetime-local" name="start_time" id="start_time" required>
+            </div>
+            <div class="form-block">
+                <label>Competition End Time (ISO format) *</label>
+                <input type="datetime-local" name="end_time" id="end_time" required>
+            </div>
+
+            <h3 style="margin-top: 1.5rem;">Questions</h3>
+            <p style="font-size: 0.9rem; color: #94a3b8;">Set number of questions above and click "Generate question fields" to add question forms.</p>
+            <button type="button" class="secondary-btn" id="gen-questions" style="margin-top: 8px;">Generate question fields</button>
+            <div id="questions-container"></div>
+
+            <div style="margin-top: 1.5rem;">
+                <button type="submit" class="primary-btn">Create Competition</button>
+            </div>
+        </form>
+    </section>
+</main>
+
+<script>
+(function() {
+    const container = document.getElementById("questions-container");
+    const numInput = document.getElementById("num_questions");
+    const genBtn = document.getElementById("gen-questions");
+    const difficulties = ["Easy", "Medium", "Hard"];
+
+    function buildQuestionBlock(i) {
+        const q = document.createElement("div");
+        q.className = "question-block";
+        q.innerHTML = `
+            <h4>Question ${i + 1}</h4>
+            <div class="form-block">
+                <label>Question Title *</label>
+                <input type="text" name="q${i}_title" required placeholder="e.g. Two Sum">
+            </div>
+            <div class="form-block">
+                <label>Problem Description *</label>
+                <textarea name="q${i}_problem_description" required placeholder="Describe the problem..."></textarea>
+            </div>
+            <div class="form-block">
+                <label>Input Format</label>
+                <textarea name="q${i}_input_format" placeholder="How input is given..."></textarea>
+            </div>
+            <div class="form-block">
+                <label>Output Format</label>
+                <textarea name="q${i}_output_format" placeholder="Expected output format..."></textarea>
+            </div>
+            <div class="form-block">
+                <label>Constraints</label>
+                <textarea name="q${i}_constraints" placeholder="e.g. 1 ≤ n ≤ 10^5"></textarea>
+            </div>
+            <div class="form-block">
+                <label>Sample Input (first sample, visible to user) *</label>
+                <textarea name="q${i}_sample_input" required placeholder="Sample input for testing..."></textarea>
+            </div>
+            <div class="form-block">
+                <label>Sample Output (first sample) *</label>
+                <textarea name="q${i}_sample_output" required placeholder="Expected output for sample input..."></textarea>
+            </div>
+            <div class="cases-section" data-qindex="${i}" data-type="sample">
+                <h5>Additional sample cases (visible to user)</h5>
+                <div class="case-rows-sample"></div>
+                <button type="button" class="secondary-btn add-sample-case">+ Add sample case</button>
+            </div>
+            <div class="cases-section" data-qindex="${i}" data-type="hidden">
+                <h5>Hidden test cases (not shown to user, used for judging)</h5>
+                <div class="case-rows-hidden"></div>
+                <button type="button" class="secondary-btn add-hidden-case">+ Add hidden case</button>
+            </div>
+            <div class="form-block">
+                <label>Difficulty Level</label>
+                <select name="q${i}_difficulty">
+                    ${difficulties.map(d => `<option value="${d}">${d}</option>`).join("")}
+                </select>
+            </div>
+        `;
+        return q;
+    }
+
+    function addCaseRow(qIndex, type, containerEl) {
+        // Additional samples use index 1, 2, ... (0 is the first sample in main fields). Hidden use 0, 1, 2, ...
+        const idx = type === "sample" ? containerEl.querySelectorAll(".test-case-row").length + 1 : containerEl.querySelectorAll(".test-case-row").length;
+        const suffixIn = type === "sample" ? `q${qIndex}_sample_${idx}_input` : `q${qIndex}_hidden_${idx}_input`;
+        const suffixOut = type === "sample" ? `q${qIndex}_sample_${idx}_output` : `q${qIndex}_hidden_${idx}_output`;
+        const row = document.createElement("div");
+        row.className = "test-case-row";
+        row.innerHTML = `
+            <textarea name="${suffixIn}" placeholder="Input"></textarea>
+            <textarea name="${suffixOut}" placeholder="Output"></textarea>
+            <button type="button" class="remove-case secondary-btn">Remove</button>
+        `;
+        row.querySelector(".remove-case").addEventListener("click", function() { row.remove(); });
+        containerEl.appendChild(row);
+    }
+
+    container.addEventListener("click", function(e) {
+        const addSample = e.target.closest(".add-sample-case");
+        const addHidden = e.target.closest(".add-hidden-case");
+        if (addSample) {
+            const section = addSample.closest(".cases-section");
+            const qIndex = parseInt(section.dataset.qindex, 10);
+            addCaseRow(qIndex, "sample", section.querySelector(".case-rows-sample"));
+        }
+        if (addHidden) {
+            const section = addHidden.closest(".cases-section");
+            const qIndex = parseInt(section.dataset.qindex, 10);
+            addCaseRow(qIndex, "hidden", section.querySelector(".case-rows-hidden"));
+        }
+    });
+
+    genBtn.addEventListener("click", function() {
+        const n = Math.max(1, parseInt(numInput.value, 10) || 1);
+        numInput.value = n;
+        container.innerHTML = "";
+        for (let i = 0; i < n; i++) {
+            container.appendChild(buildQuestionBlock(i));
+        }
+    });
+
+    // Generate one question by default
+    genBtn.click();
+})();
+</script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>

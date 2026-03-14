@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Coding Practice - Placement Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+</head>
+<body>
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1>Coding Practice</h1>
+    </div>
+    <div class="top-bar-right">
+        <a href="{{ url_for('dashboard') }}" class="secondary-btn">Back to Dashboard</a>
+    </div>
+</header>
+
+<main class="container">
+    <section class="card">
+        <h2> Choose a Topic</h2>
+        <div class="flashcards">
+            {% for t in topics %}
+                <button class="flashcard" type="button" onclick="selectTopic('{{ t }}')">
+                    <h3>{{ t }}</h3>
+                    <p>View {{ t }} problems.</p>
+                </button>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="card" id="question-list-card" style="display:none">
+        <h2> Choose a Problem</h2>
+        <p id="selected-topic-label"></p>
+        <ul id="question-list"></ul>
+    </section>
+
+    <section class="card" id="editor-card" style="display:none">
+        <h2> Problem Details & Editor</h2>
+        <h3 id="editor-problem-title"></h3>
+        <p id="editor-problem-desc"></p>
+
+        <div id="sample-block" style="margin-top:10px; padding:10px; border-radius:8px; background:#020617; border:1px solid rgba(148,163,184,0.4);">
+            <h4>Sample Input</h4>
+            <pre id="sample-input" style="white-space:pre-wrap; font-size:0.85rem; margin-top:4px;"></pre>
+            <h4 style="margin-top:8px;">Sample Output</h4>
+            <pre id="sample-output" style="white-space:pre-wrap; font-size:0.85rem; margin-top:4px;"></pre>
+        </div>
+
+        <form id="coding-form" method="post" action="{{ url_for('submit_coding') }}" style="margin-top:10px;">
+            <input type="hidden" name="problem_id" id="form-problem-id">
+            <input type="hidden" name="difficulty" id="form-difficulty">
+            <input type="hidden" name="topic" id="form-topic">
+            <label>Your Python Solution
+                <textarea name="code" id="code-editor" rows="12" required></textarea>
+            </label>
+
+            <label style="margin-top:10px;">Custom Input (stdin)
+                <textarea id="custom-stdin" rows="6" placeholder="Type your input here..."></textarea>
+            </label>
+
+            <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="secondary-btn" onclick="runWithCustomInput()">Run</button>
+                <button type="button" class="secondary-btn" onclick="submitToJudge()">Submit (Hidden Tests)</button>
+                <button type="submit" class="primary-btn">Submit & Save Progress</button>
+            </div>
+        </form>
+
+        <div class="card" style="margin-top:12px;">
+            <h3>Run / Submit Result</h3>
+            <p id="tests-summary" style="margin-top:4px; font-size:0.9rem;"></p>
+            <div id="judge-results" style="margin-top:8px;"></div>
+            <pre id="run-stdout" style="white-space:pre-wrap; font-size:0.85rem; margin-top:6px;"></pre>
+            <pre id="run-stderr" style="white-space:pre-wrap; font-size:0.85rem; color:#fecaca; margin-top:6px;"></pre>
+        </div>
+    </section>
+</main>
+
+<script type="application/json" id="problems-data">{{ problems | tojson }}</script>
+<script type="application/json" id="submissions-data">{{ user_submissions | tojson }}</script>
+
+<script>
+    const allProblems = JSON.parse(document.getElementById("problems-data").textContent || "[]");
+    const userSubmissions = JSON.parse(document.getElementById("submissions-data").textContent || "{}");
+    let currentTopic = null;
+    let currentProblem = null;
+
+    function selectTopic(topic) {
+        currentTopic = topic;
+        const listCard = document.getElementById("question-list-card");
+        const list = document.getElementById("question-list");
+        const label = document.getElementById("selected-topic-label");
+        list.innerHTML = "";
+
+        const filtered = allProblems.filter(p => p.topic === topic);
+        filtered.forEach(p => {
+            const li = document.createElement("li");
+            li.style.marginTop = "6px";
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "secondary-btn";
+            btn.textContent = p.title + " (" + p.difficulty + ")";
+            btn.onclick = () => selectProblem(p.problem_id);
+            li.appendChild(btn);
+            list.appendChild(li);
+        });
+
+        label.textContent = "Topic: " + topic;
+        listCard.style.display = "block";
+
+        const editorCard = document.getElementById("editor-card");
+        editorCard.style.display = "none";
+
+        const topicInput = document.getElementById("form-topic");
+        if (topicInput) topicInput.value = topic;
+    }
+
+    function selectProblem(problemId) {
+        currentProblem = allProblems.find(p => p.problem_id === problemId);
+        if (!currentProblem) return;
+
+        document.getElementById("editor-problem-title").textContent =
+            currentProblem.title + " (" + currentProblem.topic + " - " + currentProblem.difficulty + ")";
+        document.getElementById("editor-problem-desc").textContent = currentProblem.description;
+        document.getElementById("form-problem-id").value = currentProblem.problem_id;
+        document.getElementById("form-difficulty").value = currentProblem.difficulty;
+        document.getElementById("form-topic").value = currentProblem.topic;
+
+        const savedSub = userSubmissions[currentProblem.problem_id];
+        if (savedSub && savedSub.code && savedSub.code.trim().length > 0) {
+            document.getElementById("code-editor").value = savedSub.code;
+        } else {
+            document.getElementById("code-editor").value = currentProblem.starter_code || "";
+        }
+
+        const firstSample = (currentProblem.samples || [])[0] || {input: "", output: ""};
+        document.getElementById("sample-input").textContent = firstSample.input || "";
+        document.getElementById("sample-output").textContent = firstSample.output || "";
+
+        // Pre-fill custom stdin with sample input
+        document.getElementById("custom-stdin").value = firstSample.input || "";
+
+        document.getElementById("tests-summary").textContent = "";
+        document.getElementById("judge-results").innerHTML = "";
+        document.getElementById("run-stdout").textContent = "";
+        document.getElementById("run-stderr").textContent = "";
+
+        // Show last submission verdict (if any)
+        if (savedSub && savedSub.total != null && savedSub.passed != null) {
+            const verdict = savedSub.passed === savedSub.total ? "Accepted" : "Wrong Answer";
+            document.getElementById("tests-summary").textContent =
+                `Last Submit: ${verdict} — Passed ${savedSub.passed}/${savedSub.total}`;
+        }
+
+        document.getElementById("editor-card").style.display = "block";
+        document.getElementById("editor-card").scrollIntoView({ behavior: "smooth" });
+    }
+
+    async function runWithCustomInput() {
+        if (!currentProblem) return;
+
+        const code = document.getElementById("code-editor").value;
+        const stdin = document.getElementById("custom-stdin").value;
+        const summaryEl = document.getElementById("tests-summary");
+        const outEl = document.getElementById("run-stdout");
+        const errEl = document.getElementById("run-stderr");
+
+        summaryEl.textContent = "Running...";
+        document.getElementById("judge-results").innerHTML = "";
+        outEl.textContent = "";
+        errEl.textContent = "";
+
+        try {
+            const res = await fetch("{{ url_for('run_code') }}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ code, stdin, problem_id: currentProblem.problem_id })
+            });
+            if (!res.ok) throw new Error("Network error");
+            const data = await res.json();
+
+            summaryEl.textContent = "Run completed";
+            outEl.textContent = data.output || "(no output)";
+            errEl.textContent = data.error || "";
+        } catch (e) {
+            summaryEl.textContent = "Run failed";
+            errEl.textContent = e.message;
+        }
+    }
+
+    async function submitToJudge() {
+        if (!currentProblem) return;
+
+        const code = document.getElementById("code-editor").value;
+        const summaryEl = document.getElementById("tests-summary");
+        const outEl = document.getElementById("run-stdout");
+        const errEl = document.getElementById("run-stderr");
+
+        summaryEl.textContent = "Submitting (hidden tests)...";
+        const judgeEl = document.getElementById("judge-results");
+        judgeEl.innerHTML = "";
+        outEl.textContent = "";
+        errEl.textContent = "";
+
+        try {
+            const res = await fetch("{{ url_for('judge_code') }}", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ code, problem_id: currentProblem.problem_id })
+            });
+            if (!res.ok) throw new Error("Network error");
+            const data = await res.json();
+            if (data.error) {
+                summaryEl.textContent = "Submit failed";
+                errEl.textContent = data.error;
+                return;
+            }
+            const s = data.summary || { total: 0, passed: 0, failed: 0 };
+            const verdict = s.failed === 0 ? "Accepted" : "Wrong Answer";
+            summaryEl.textContent = `${verdict} — Passed ${s.passed}/${s.total}`;
+
+            // Show per-test pass/fail (without revealing hidden inputs/expected outputs)
+            const results = data.results || [];
+            if (results.length > 0) {
+                results.forEach(r => {
+                    const card = document.createElement("div");
+                    card.style.marginTop = "8px";
+                    card.style.padding = "10px";
+                    card.style.borderRadius = "10px";
+                    card.style.border = "1px solid rgba(148,163,184,0.4)";
+                    card.style.background = r.passed ? "rgba(22,163,74,0.18)" : "rgba(220,38,38,0.18)";
+
+                    const title = document.createElement("div");
+                    title.style.fontWeight = "700";
+                    title.textContent = `Test #${r.index}: ${r.passed ? "Passed" : "Failed"}`;
+                    card.appendChild(title);
+
+                    const mk = (label, obj) => {
+                        const pre = document.createElement("pre");
+                        pre.style.whiteSpace = "pre-wrap";
+                        pre.style.fontSize = "0.82rem";
+                        pre.style.marginTop = "6px";
+                        pre.textContent = `${label}\n${String(obj ?? "")}`;
+                        return pre;
+                    };
+
+                    card.appendChild(mk("Input:", r.input ?? ""));
+                    card.appendChild(mk("Expected Output:", r.expected ?? ""));
+                    card.appendChild(mk("Your Output:", r.actual ?? ""));
+
+                    if (r.error) {
+                        const err = document.createElement("pre");
+                        err.style.whiteSpace = "pre-wrap";
+                        err.style.fontSize = "0.82rem";
+                        err.style.marginTop = "6px";
+                        err.style.color = "#fecaca";
+                        err.textContent = `Error:\n${r.error}`;
+                        card.appendChild(err);
+                    }
+
+                    judgeEl.appendChild(card);
+                });
+            }
+        } catch (e) {
+            summaryEl.textContent = "Submit failed";
+            errEl.textContent = e.message;
+        }
+    }
+
+    // Restore state after redirect (submit)
+    document.addEventListener("DOMContentLoaded", () => {
+        const params = new URLSearchParams(window.location.search);
+        const topic = params.get("topic");
+        const problem = params.get("problem");
+
+        if (topic) {
+            selectTopic(topic);
+        }
+        if (problem) {
+            // Ensure list is built first
+            setTimeout(() => selectProblem(problem), 0);
+        }
+    });
+</script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>
+

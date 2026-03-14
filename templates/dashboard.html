@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard - Placement Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+    <script defer src="{{ url_for('static', filename='script.js') }}"></script>
+</head>
+<body>
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1>AI-Powered Placement Preparation Dashboard</h1>
+        <p>Welcome, {{ user.username }}!</p>
+    </div>
+    <div class="top-bar-right">
+        <div class="streak-indicator" title="Submission streak">
+            <span class="streak-icon">🔥</span>
+            <span class="streak-count">{{ scores.streak | default(0) }}</span>
+        </div>
+        <div class="profile-dropdown">
+            <button type="button" class="profile-button" id="profile-toggle">👤</button>
+            <div class="profile-menu" id="profile-menu">
+                <a href="{{ url_for('profile') }}">Profile</a>
+                <a href="{{ url_for('progress') }}">Progress</a>
+                <a href="{{ url_for('logout') }}">Logout</a>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div id="login-toast-popup" class="toast-popup" role="alert">
+        {% for category, msg in messages %}
+        <div class="toast-popup-content">
+            <span class="toast-icon">✓</span>
+            <span class="toast-text">{{ msg }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+
+    <section class="card study-plan-card">
+        <h2>Today's Study Plan</h2>
+        <div class="study-plan-indicator">
+            <div class="study-plan-stat">
+                <span class="study-plan-value">{{ study_plan.daily_goal }}</span>
+                <span class="study-plan-label">Problems to solve today</span>
+            </div>
+            <div class="study-plan-stat solved study-plan-stat-clickable" id="solved-today-trigger" role="button" tabindex="0" title="Click to see solved problems">
+                <span class="study-plan-value">{{ study_plan.solved_today }}</span>
+                <span class="study-plan-label">Solved today</span>
+            </div>
+            <div class="study-plan-stat pending">
+                <span class="study-plan-value">{{ study_plan.pending }}</span>
+                <span class="study-plan-label">Pending</span>
+            </div>
+        </div>
+        <div id="solved-today-list" class="solved-today-list" hidden>
+            <h3 class="solved-today-list-title">Problems solved today</h3>
+            {% if study_plan.solved_today_details %}
+            <ul class="solved-today-ul">
+                {% for item in study_plan.solved_today_details %}
+                <li class="solved-today-li">
+                    {% if item.type == 'coding' %}
+                    <a href="{{ url_for('coding') }}{% if item.topic %}?topic={{ item.topic | urlencode }}&problem={{ item.problem_id }}{% else %}?problem={{ item.problem_id }}{% endif %}" class="solved-today-link">{{ item.title }}</a>
+                    <span class="solved-today-badge">Coding</span>
+                    {% else %}
+                    <span class="solved-today-name">{{ item.title }}</span>
+                    <span class="solved-today-meta"> — {{ item.competition_title }}</span>
+                    <span class="solved-today-badge">Competition</span>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="solved-today-empty">No problems solved yet today.</p>
+            {% endif %}
+        </div>
+        <form method="post" class="study-plan-goal-form">
+            <input type="hidden" name="update_daily_goal" value="1">
+            <label class="study-plan-goal-label">Set your daily goal (problems per day, 1–50):</label>
+            <input type="number" name="daily_goal" value="{{ study_plan.daily_goal }}" min="1" max="50" class="study-plan-goal-input">
+            <button type="submit" class="secondary-btn">Update goal</button>
+        </form>
+        <p class="study-plan-hint">Solve coding or competition problems to meet your daily goal.</p>
+    </section>
+
+    {% if is_admin %}
+    <section class="card">
+        <h2>Admin</h2>
+        <div class="flashcards">
+            <a href="{{ url_for('add_competition') }}" class="flashcard">
+                <h3>Add Competition</h3>
+                <p>Create a new competition with questions.</p>
+            </a>
+            <a href="{{ url_for('competition_analytics') }}" class="flashcard">
+                <h3>Competition Analytics</h3>
+                <p>View participants, submissions, and leaderboard.</p>
+            </a>
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="card">
+        <h2>Skill Areas</h2>
+        <div class="flashcards">
+            <a href="{{ url_for('coding') }}" class="flashcard">
+                <h3>Coding</h3>
+                <p>Topic-wise coding challenges.</p>
+            </a>
+            <a href="{{ url_for('aptitude') }}" class="flashcard">
+                <h3>Aptitude</h3>
+                <p>Maths, reasoning, and puzzles.</p>
+            </a>
+            <a href="{{ url_for('communication') }}" class="flashcard">
+                <h3>Communication</h3>
+                <p>HR questions and confidence.</p>
+            </a>
+            <a href="{{ url_for('interview') }}" class="flashcard">
+                <h3>Mock Interview</h3>
+                <p>Full 3-round interview simulation.</p>
+            </a>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Your Activity Scores</h2>
+        <div id="score-data"
+             data-coding="{{ scores.coding_score | default(0) }}"
+             data-aptitude="{{ scores.aptitude_score | default(0) }}"
+             data-communication="{{ scores.communication_score | default(0) }}"
+             data-interview="{{ scores.interview_score | default(0) }}">
+        </div>
+        <div class="chart-grid">
+            <div class="chart-bar">
+                <span>Coding</span>
+                <div class="bar"><div class="bar-fill coding"></div></div>
+                <span class="bar-value" id="coding-value"></span>
+            </div>
+            <div class="chart-bar">
+                <span>Aptitude</span>
+                <div class="bar"><div class="bar-fill aptitude"></div></div>
+                <span class="bar-value" id="aptitude-value"></span>
+            </div>
+            <div class="chart-bar">
+                <span>Communication</span>
+                <div class="bar"><div class="bar-fill communication"></div></div>
+                <span class="bar-value" id="communication-value"></span>
+            </div>
+            <div class="chart-bar">
+                <span>Interview</span>
+                <div class="bar"><div class="bar-fill interview"></div></div>
+                <span class="bar-value" id="interview-value"></span>
+            </div>
+        </div>
+
+        <form id="predict-form" class="predict-form">
+            <input type="hidden" name="coding_score" id="pf-coding">
+            <input type="hidden" name="aptitude_score" id="pf-aptitude">
+            <input type="hidden" name="communication_score" id="pf-communication">
+            <input type="hidden" name="interview_score" id="pf-interview">
+            <button type="submit" class="primary-btn">Predict Placement Readiness</button>
+        </form>
+    </section>
+
+    <section class="card" id="result-card" {% if not result %}style="display:none"{% endif %}>
+        <h2>Placement Readiness Result</h2>
+        <p><strong>Status:</strong> <span id="res-label">{{ result.placement_label if result else "" }}</span></p>
+        <p><strong>Readiness Score:</strong> <span id="res-score">{{ result.readiness_score if result else "" }}</span></p>
+        <p><strong>Model Probability (Placed):</strong> <span id="res-prob">{{ result.probability if result else "" }}</span>%</p>
+        <p><strong>Weak Skills:</strong> <span id="res-weak">{{ (result.weak_skills | join(", ")) if result else "" }}</span></p>
+        <h3>Improvement Suggestions</h3>
+        <ul id="res-suggestions">
+            {% if result %}
+                {% for s in result.suggestions %}
+                    <li>{{ s }}</li>
+                {% endfor %}
+            {% endif %}
+        </ul>
+    </section>
+</main>
+<script>
+(function() {
+    var toast = document.getElementById("login-toast-popup");
+    if (toast) {
+        requestAnimationFrame(function() {
+            toast.classList.add("show");
+        });
+        setTimeout(function() {
+            toast.classList.remove("show");
+            toast.classList.add("hide");
+            setTimeout(function() { toast.remove(); }, 400);
+        }, 3500);
+    }
+    var solvedTrigger = document.getElementById("solved-today-trigger");
+    var solvedList = document.getElementById("solved-today-list");
+    if (solvedTrigger && solvedList) {
+        function toggleSolvedList() {
+            solvedList.hidden = !solvedList.hidden;
+        }
+        solvedTrigger.addEventListener("click", toggleSolvedList);
+        solvedTrigger.addEventListener("keydown", function(e) {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                toggleSolvedList();
+            }
+        });
+    }
+})();
+</script>
+</body>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+<script src="{{ url_for('static', filename='profile_dropdown.js') }}"></script>
+</html>
+

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Compete - Competitions</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+    <style>
+        .comp-list { list-style: none; }
+        .comp-list li { margin-bottom: 0.75rem; }
+        .comp-item { display: block; padding: 1rem; border-radius: 8px; border: 1px solid rgba(148,163,184,0.3); background: rgba(15,23,42,0.6); color: inherit; text-decoration: none; transition: border-color 0.2s; }
+        .comp-item:hover { border-color: #3b82f6; }
+        .comp-item h4 { margin-bottom: 4px; }
+        .comp-item p { font-size: 0.85rem; color: #94a3b8; margin: 0; }
+        .section-title { margin-top: 1.5rem; margin-bottom: 0.5rem; font-size: 1.1rem; }
+        .empty-msg { color: #94a3b8; font-size: 0.9rem; }
+        .comp-item { position: relative; }
+        .comp-item-previous { cursor: default; opacity: 0.95; }
+        .completed-badge { position: absolute; top: 10px; right: 10px; background: rgba(34,197,94,0.3); color: #86efac; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; border: 1px solid rgba(34,197,94,0.5); }
+        .completed-badge::before { content: "✓ "; }
+        .live-leaderboard-card { margin-bottom: 1.5rem; }
+        .live-leaderboard-card h2 { margin-bottom: 0.5rem; }
+        .live-leaderboard-card .chart-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; margin-top: 1rem; }
+        .live-leaderboard-card .chart-wrap { flex: 1; min-width: 280px; max-width: 100%; position: relative; height: 320px; }
+        .live-leaderboard-card .chart-meta { font-size: 0.85rem; color: #94a3b8; margin-top: 8px; }
+        .live-leaderboard-card select { margin-left: 8px; padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.5); background: rgba(15,23,42,0.6); color: inherit; }
+        .live-leaderboard-card .refresh-label { font-size: 0.8rem; color: #94a3b8; }
+    </style>
+</head>
+<body>
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1>Compete</h1>
+    </div>
+    <div class="top-bar-right">
+        <a href="{{ url_for('dashboard') }}" class="secondary-btn">Dashboard</a>
+    </div>
+</header>
+
+<main class="container">
+    <section class="card">
+        <h2 class="section-title">Ongoing Competitions</h2>
+        {% if ongoing %}
+        <ul class="comp-list">
+            {% for c in ongoing %}
+            <li>
+                <a href="{{ url_for('competition_play', competition_id=c._id|string) }}" class="comp-item">
+                    {% if c._id|string in ongoing_completed_ids %}
+                    <span class="completed-badge">Completed</span>
+                    {% endif %}
+                    <h4>{{ c.title }}</h4>
+                    <p>{{ c.num_questions }} questions · {{ c.duration }} min · Ends {{ c.end_time }}</p>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty-msg">No ongoing competitions.</p>
+        {% endif %}
+    </section>
+
+    {% if ongoing %}
+    <section class="card live-leaderboard-card">
+        <h2 class="section-title">Live Leaderboard</h2>
+        <p class="chart-meta">Scores update automatically. Select a competition to view.</p>
+        <div style="margin-top: 12px;">
+            <label class="refresh-label" for="live-comp-select">Competition:</label>
+            <select id="live-comp-select">
+                {% for c in ongoing %}
+                <option value="{{ c._id }}">{{ c.title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="chart-row">
+            <div class="chart-wrap">
+                <canvas id="live-leaderboard-chart" aria-label="Live leaderboard bar chart"></canvas>
+            </div>
+        </div>
+        <p class="chart-meta" id="live-chart-meta">—</p>
+    </section>
+    {% endif %}
+
+    <section class="card">
+        <h2 class="section-title">Upcoming Competitions</h2>
+        {% if upcoming %}
+        <ul class="comp-list">
+            {% for c in upcoming %}
+            <li>
+                <div class="comp-item" style="cursor: default; pointer-events: none;">
+                    <h4>{{ c.title }}</h4>
+                    <p>{{ c.num_questions }} questions · {{ c.duration }} min · Starts {{ c.start_time }} — Ends {{ c.end_time }}</p>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty-msg">No upcoming competitions.</p>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2 class="section-title">Previous Competitions</h2>
+        {% if previous %}
+        <ul class="comp-list">
+            {% for c in previous %}
+            <li>
+                <div class="comp-item comp-item-previous">
+                    <h4>{{ c.title }}</h4>
+                    <p>{{ c.num_questions }} questions · Ended {{ c.end_time }}</p>
+                    <a href="{{ url_for('competition_review', competition_id=c._id|string) }}" class="secondary-btn" style="margin-top:8px;display:inline-block;">View questions</a>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty-msg">No previous competitions.</p>
+        {% endif %}
+    </section>
+</main>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+{% if ongoing %}
+<script>
+(function() {
+    const chartCanvas = document.getElementById("live-leaderboard-chart");
+    const selectEl = document.getElementById("live-comp-select");
+    const metaEl = document.getElementById("live-chart-meta");
+    if (!chartCanvas || !selectEl) return;
+
+    const isDark = document.documentElement.getAttribute("data-theme") !== "light";
+    const gridColor = isDark ? "rgba(148,163,184,0.2)" : "rgba(100,116,139,0.25)";
+    const textColor = isDark ? "#e2e8f0" : "#334155";
+    const barColor = "rgba(59,130,246,0.85)";
+    const barHover = "rgba(59,130,246,1)";
+
+    let chart = null;
+
+    function buildChart(labels, data, maxProblems) {
+        if (chart) chart.destroy();
+        const dataMax = data.length ? Math.max(...data) : 0;
+        const xMax = maxProblems ? Math.max(maxProblems, dataMax + 1) : (dataMax + 1) || 5;
+        chart = new Chart(chartCanvas, {
+            type: "bar",
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Problems solved",
+                    data: data,
+                    backgroundColor: barColor,
+                    borderColor: barHover,
+                    borderWidth: 1,
+                    hoverBackgroundColor: barHover,
+                }]
+            },
+            options: {
+                indexAxis: "y",
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            afterLabel: function(ctx) {
+                                const total = ctx.chart.data.datasets[0].data[ctx.dataIndex];
+                                return "Solved: " + total + (maxProblems ? " / " + maxProblems : "") + " problems";
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        max: xMax,
+                        grid: { color: gridColor },
+                        ticks: { color: textColor, stepSize: 1 }
+                    },
+                    y: {
+                        grid: { color: gridColor },
+                        ticks: { color: textColor, font: { size: 11 }, maxRotation: 0, autoSkip: true }
+                    }
+                }
+            }
+        });
+    }
+
+    function updateMeta(totalParticipants, numQuestions) {
+        if (metaEl) {
+            metaEl.textContent = totalParticipants + " participant(s) · " + numQuestions + " problem(s) in this competition. Refreshes every 10s.";
+        }
+    }
+
+    async function fetchAndDraw() {
+        const compId = selectEl.value;
+        if (!compId) return;
+        try {
+            const res = await fetch("/api/competition/" + compId + "/leaderboard");
+            if (!res.ok) throw new Error("Failed to load leaderboard");
+            const json = await res.json();
+            const lb = json.leaderboard || [];
+            const labels = lb.map(function(r) { return r.username || "User #" + r.rank; });
+            const data = lb.map(function(r) { return r.num_solved; });
+            buildChart(labels, data, json.num_questions);
+            updateMeta(json.total_participants || 0, json.num_questions || 0);
+        } catch (e) {
+            if (metaEl) metaEl.textContent = "Could not load leaderboard: " + (e.message || "error");
+            if (chart) { chart.destroy(); chart = null; }
+        }
+    }
+
+    selectEl.addEventListener("change", fetchAndDraw);
+    fetchAndDraw();
+    setInterval(fetchAndDraw, 10000);
+})();
+</script>
+{% endif %}
+</body>
+</html>

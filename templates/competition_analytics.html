@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Competition Analytics - Admin</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'dark');</script>
+    <style>
+        .analytics-card { margin-bottom: 1.5rem; border: 1px solid rgba(148,163,184,0.3); border-radius: 8px; padding: 1rem; background: rgba(15,23,42,0.6); }
+        .analytics-card h3 { margin-bottom: 0.5rem; }
+        .stats-row { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.75rem 0; }
+        .stat { background: rgba(30,58,138,0.3); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; }
+        .leaderboard-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.9rem; }
+        .leaderboard-table th, .leaderboard-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid rgba(148,163,184,0.2); }
+        .leaderboard-table th { color: #94a3b8; }
+        .status-badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.8rem; }
+        .status-ongoing { background: rgba(34,197,94,0.2); color: #86efac; }
+        .status-upcoming { background: rgba(59,130,246,0.2); color: #93c5fd; }
+        .status-previous { background: rgba(148,163,184,0.2); color: #cbd5e1; }
+    </style>
+</head>
+<body>
+<header class="top-bar">
+    <div class="top-bar-left">
+        <h1>Competition Analytics</h1>
+    </div>
+    <div class="top-bar-right">
+        <a href="{{ url_for('dashboard') }}" class="secondary-btn">Dashboard</a>
+        <a href="{{ url_for('add_competition') }}" class="primary-btn">Add Competition</a>
+    </div>
+</header>
+
+<main class="container">
+    {% if not analytics %}
+    <section class="card">
+        <p>No competitions yet. <a href="{{ url_for('add_competition') }}">Add a competition</a>.</p>
+    </section>
+    {% else %}
+    {% for a in analytics %}
+    <section class="analytics-card">
+        <h3>{{ a.title }}</h3>
+        <span class="status-badge status-{{ a.status }}">{{ a.status }}</span>
+        <div class="stats-row">
+            <span class="stat">Total participants: <strong>{{ a.total_participants }}</strong></span>
+            <span class="stat">Total submissions: <strong>{{ a.total_submissions }}</strong></span>
+            <span class="stat">Questions solved: <strong>{{ a.questions_solved }}</strong></span>
+        </div>
+        <h4 style="margin-top: 1rem;">Leaderboard</h4>
+        <p style="font-size: 0.85rem; color: #94a3b8;">Ranked by number of problems solved, then by fastest total submission time.</p>
+        <table class="leaderboard-table">
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>User</th>
+                    <th>Problems solved</th>
+                    <th>Total time (sec)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in a.leaderboard %}
+                <tr>
+                    <td>{{ row.rank }}</td>
+                    <td>{{ row.username }}</td>
+                    <td>{{ row.num_solved }}</td>
+                    <td>{{ row.total_time_sec }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4">No submissions yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endfor %}
+    {% endif %}
+</main>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
+</body>
+</html>
